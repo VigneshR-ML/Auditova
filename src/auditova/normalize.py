@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import asyncio
+import re
+
+from . import llm
+from .config import settings
+from .logging_utils import get_logger
+from .models import PainCandidate, RawPost
+
+log = get_logger(__name__)
+
+WTP_EXPLICIT = re.compile(
+    r"would pay|take my money|shut up and|pay \$\d|paying \$\d|\$ ?\d+/mo",
+    re.IGNORECASE,
+)
+WTP_IMPLICIT = re.compile(
+    r"waste.*hour|manual|copy.?paste|spreadsheet hell|workaround|frustrat|annoy|hate",
+    re.IGNORECASE,
+)
+PAIN_SIGNAL = re.compile(
+    r"\b(problem|issue|pain(?:ful)?|frustrat|struggl|annoy|hate|difficult|hard|manual(?:ly)?|"
+    r"wast(?:e|ing)|broken|breaks?|fail(?:s|ed|ing)?|miss(?:ing|ed)?|los(?:e|t|ing)|"
+    r"expensive|costs?|overlap|overwhelm|tedious|slow|confus|cannot|can't|doesn't work|"
+    r"redo|error|onboard|complex|abandon|duplicate|stale|forgot|late|awkward|obsolete|"
+    r"impossible|audit|access|buried|how do you|help with|wish there|"
+    r"alternative to|looking for)\b",
+    re.IGNORECASE,
+)
+PROMOTION_SIGNAL = re.compile(
+    r"\b(i['’]?m |we['’]?re )?(building|built|made|launching|launched|created|"
+    r"introducing)\b|\b(idea for|feedback|viability|free tool|check out my|"
+    r"waitlist|lifetime deal|side hustle|earn forever|revenue stream|"
+    r"using ai to|pricing use cases|i analyzed|here (are|is|['’]?s how)|founders making|startup-worthy|"
+    r"would you use|"
+    r"how (i would|to) (build|land|make)|best\b|^ai .*(generator|tracker|software|app))\b",
+    re.IGNORECASE,
+)
+COMMUNITY_POST_SIGNAL = re.compile(
+    r"\bwelcome to r/|introduce yourself|read first|community rules|weekly thread\b",
+    re.IGNORECASE,
+)
+NICHE_STOPWORDS = {
+    "about",
+    "collection",
+    "from",
+    "with",
+    "and",
+    "that",
+    "this",
+    "the",
+    "for",
+    "into",
+}
+
+
+def _is_pain_post(post: RawPost, niche: str = "") -> bool:
+    text = f"{post.title} {post.body}"
+    if PROMOTION_SIGNAL.search(f"{post.title} {post.body[:600]}") or COMMUNITY_POST_SIGNAL.search(
+        post.title
+    ):
+        return False
+    if not PAIN_SIGNAL.search(text):
+        return False
+    title_has_problem = bool(PAIN_SIGNAL.search(post.title))
+    title_asks_for_help = "?" in post.title and bool(
+        re.search(r"\b(how|what|why|anyone|help|should|which)\b", post.title, re.IGNORECASE)
+    )
+    if not title_has_problem and not title_asks_for_help:
+        return False
+    niche_tokens = {
+        token[:5]
+        for token in re.findall(r"[a-z0-9]+", niche.lower())
+        if len(token) >= 4 and token not in NICHE_STOPWORDS
+    }
+    if niche_tokens:
+        lowered = text.lower()
+        required_matches = 1 if len(niche_tokens) <= 2 else 2
+        if sum(token in lowered for token in niche_tokens) < required_matches:
+            return False
+    return True
+
+
+def _relevance_score(text: str, niche: str) -> float:
+    niche_tokens = {
+        token[:5]
+        for token in re.findall(r"[a-z0-9]+", niche.lower())
+        if len(token) >= 4 and token not in NICHE_STOPWORDS
+    }
+    if not niche_tokens:
+        return 1.0
+    lowered = text.lower()
+    return min(1.0, sum(token in lowered for token in niche_tokens) / len(niche_tokens))
+
+
+def _signal_strength(text: str, wtp: str) -> float:
+    pain_hits = len(PAIN_SIGNAL.findall(text))
+    quantified_hits = len(
+        re.findall(
+            r"\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|days?|weeks?|%|dollars?)|\$\s*\d+",
+            text,
+            re.IGNORECASE,
+        )
+    )
+    workaround_hits = len(
+        re.findall(
+            r"\b(?:workaround|spreadsheet|manual|copy.?paste|tried|currently using)\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
+    payment_weight = {"none": 0.0, "implicit": 0.12, "explicit": 0.25}[wtp]
+    specificity = min(0.15, len(text) / 6000)
+    return min(
+        1.0,
+        0.1
+        + min(0.25, pain_hits * 0.05)
+        + min(0.2, quantified_hits * 0.1)
+        + min(0.18, workaround_hits * 0.06)
+        + payment_weight
+        + specificity,
+    )
+
+
+def _local_extract(post: RawPost, niche: str, run_id: str) -> PainCandidate:
+    text = f"{post.title} {post.body} {' '.join(post.comments[:5])}"
+    if WTP_EXPLICIT.search(text):
+        wtp = "explicit"
+    elif WTP_IMPLICIT.search(text):
+        wtp = "implicit"
+    else:
+        wtp = "none"
+    sols = re.findall(
+        r"(?:alternative to|tried|using|switched from)\s+([A-Z][A-Za-z0-9 .]{2,25})", text
+    )[:5]
+    return PainCandidate(
+        title=post.title[:220] or post.body[:220],
+        description=(
+            post.body[:600] + " | top comment: " + (post.comments[0][:300] if post.comments else "")
+        )[:900],
+        niche=niche,
+        subreddit=post.subreddit,
+        post_url=post.url,
+        post_ids=[post.post_id],
+        author_ids=[post.author] if post.author and post.author != "/u/[deleted]" else [],
+        upvotes=post.score,
+        num_comments=post.num_comments,
+        unique_authors=1 + sum(1 for c in post.comments if "me too" in c.lower() or "+1" in c),
+        affected_signals={
+            "me-too_comments": sum(
+                1 for c in post.comments if "me too" in c.lower() or "same" in c.lower()
+            )
+        },
+        current_solutions_mentioned=sols,
+        solution_approaches_inferred=["one-click automation of top workaround"]
+        if wtp != "none"
+        else [],
+        emotion="angry" if "hate" in text.lower() or "rant" in text.lower() else "frustrated",
+        willingness_to_pay_signal=wtp,  # type: ignore[arg-type]
+        relevance_score=round(_relevance_score(text, niche), 3),
+        signal_strength=round(_signal_strength(text, wtp), 3),
+        evidence_urls=[post.url] if post.url else [],
+        run_id=run_id,
+    )
+
+
+async def _llm_extract_batch(posts: list[RawPost], niche: str) -> list[dict]:
+    sys = (
+        "Extract at most one concrete startup pain from each Reddit post. Do not invent claims. "
+        'Return JSON {"pains": [{"source_index":0,"title":"","description":"",'
+        '"emotion":"","willingness_to_pay_signal":"","current_solutions_mentioned":[],'
+        '"solution_approaches_inferred":[]}]}. Preserve the POST index in source_index.'
+    )
+    bundle = "\n\n".join(
+        f"POST {i}: [{p.subreddit}] {p.title}\n{p.body[:500]}\nComments: {' | '.join(p.comments[:3])}"
+        for i, p in enumerate(posts[:6])
+    )
+    try:
+        data = await llm.chat_json(sys, f"Niche={niche}\n{bundle}", model=settings.OPENAI_MODEL)
+        if isinstance(data, dict) and isinstance(data.get("pains"), list):
+            return data["pains"]
+    except Exception as e:  # noqa: BLE001 - external LLM failures must use local extraction
+        log.warning("llm_extract_failed", error=str(e))
+    return []
+
+
+def _matches_excluded_term(text: str, excluded_terms: list[str]) -> bool:
+    normalized = text.lower()
+    return any(term.lower() in normalized for term in excluded_terms if term.strip())
+
+
+async def normalize_posts(
+    posts: list[RawPost], niche: str, run_id: str, excluded_terms: list[str] | None = None
+) -> list[PainCandidate]:
+    """Hybrid: LLM batch where key exists, else deterministic local (keeps pipeline offline-capable)."""
+    excluded = excluded_terms or []
+    relevance_niche = "" if settings.REDDIT_SOURCE.lower() == "demo" else niche
+    eligible_posts = [
+        post
+        for post in posts
+        if _is_pain_post(post, relevance_niche)
+        and not _matches_excluded_term(f"{post.title}\n{post.body}", excluded)
+    ]
+    if settings.OPENAI_API_KEY and eligible_posts:
+        sem = asyncio.Semaphore(4)
+
+        async def one_chunk(chunk: list[RawPost]) -> list[PainCandidate]:
+            async with sem:
+                extracted = await _llm_extract_batch(chunk, niche)
+                out = [_local_extract(post, niche, run_id) for post in chunk]
+                for position, e in enumerate(extracted):
+                    if not isinstance(e, dict):
+                        continue
+                    source_index = e.get("source_index", position)
+                    if not isinstance(source_index, int) or not 0 <= source_index < len(out):
+                        continue
+                    base = out[source_index]
+                    if isinstance(e, dict) and e.get("title"):
+                        base.title = str(e["title"])[:220]
+                        base.description = str(e.get("description", base.description))[:900]
+                        if e.get("emotion") in ("frustrated", "angry", "resigned"):
+                            base.emotion = e["emotion"]
+                        if e.get("willingness_to_pay_signal") in ("none", "implicit", "explicit"):
+                            base.willingness_to_pay_signal = e["willingness_to_pay_signal"]
+                        base.current_solutions_mentioned = list(
+                            e.get("current_solutions_mentioned", [])
+                            or base.current_solutions_mentioned
+                        )[:8]
+                        base.solution_approaches_inferred = list(
+                            e.get("solution_approaches_inferred", [])
+                            or base.solution_approaches_inferred
+                        )[:8]
+                return [
+                    pain
+                    for pain in out
+                    if not _matches_excluded_term(f"{pain.title}\n{pain.description}", excluded)
+                ]
+
+        chunks = [eligible_posts[i : i + 6] for i in range(0, len(eligible_posts), 6)]
+        results = await asyncio.gather(*[one_chunk(c) for c in chunks])
+        return [p for r in results for p in r]
+    return [
+        _local_extract(post, niche, run_id)
+        for post in eligible_posts
+        if _is_pain_post(post, relevance_niche)
+    ]

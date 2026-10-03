@@ -1,0 +1,96 @@
+from __future__ import annotations
+
+from .. import llm
+from ..config import settings
+from ..models import DebateArg, EvidencePack, GateVerdict, PainCandidate, RankedPain
+
+
+def _evidence_quality(pain: PainCandidate, evidence: EvidencePack) -> float:
+    community_urls = {
+        url
+        for url in pain.evidence_urls
+        if url and "/mock/" not in url and "example.com" not in url
+    }
+    market_urls = {
+        str(fact.get("url", ""))
+        for fact in evidence.facts
+        if fact.get("url") and "example.com" not in str(fact.get("url"))
+    }
+    return min(10.0, len(community_urls) * 1.25 + len(market_urls) * 1.5)
+
+
+async def judge_one(
+    pain: PainCandidate,
+    gate: GateVerdict | None,
+    pro: DebateArg,
+    con: DebateArg,
+    evidence: EvidencePack,
+) -> RankedPain:
+    sys = 'You are the SUPREME JUDGE. Weigh prosecutor vs defense + worth-gate + evidence. Score every breakdown field from 0 to 10. Return JSON {"breakdown":{"pain_intensity":0,"frequency":0,"wtp":0,"low_competition":0,"feasibility":0,"evergreen":0},"mvp_idea":"","icp":"","why_now":""}.'
+    user = (
+        f"Pain: {pain.title} | {pain.description}\n"
+        f"Meta: upvotes={pain.upvotes} comments={pain.num_comments} posts={pain.post_count} authors={pain.unique_authors} WTP={pain.willingness_to_pay_signal}\n"
+        f"Gate: {gate.choice if gate else None} p={gate.p if gate else 0}\n"
+        f"PRO({pro.score_1_10}): {pro.claim} SWOT-O={pro.swot.opportunities}\n"
+        f"CON({con.score_1_10}): {con.claim} SWOT-T={con.swot.threats}\n"
+        f"Facts: {[f['url'] for f in evidence.facts[:4]]}"
+    )
+    data = (
+        await llm.chat_json(sys, user, model=settings.JUDGE_MODEL)
+        if settings.OPENAI_API_KEY
+        else {}
+    )
+    if not isinstance(data, dict):
+        data = {}
+    bd = data.get("breakdown", {}) or {}
+    gate_scores = gate.constraint_scores if gate else {}
+    defaults = {
+        "pain_intensity": gate_scores.get("severity", 0.5) * 10,
+        "frequency": gate_scores.get("frequency", 0.5) * 10,
+        "wtp": gate_scores.get("willingness_to_pay", 0.5) * 10,
+        "low_competition": gate_scores.get("competition_saturation", 0.5) * 10,
+        "feasibility": gate_scores.get("technical_feasibility", 0.5) * 10,
+        "evergreen": gate_scores.get("evergreen", 0.5) * 10,
+        "evidence_quality": _evidence_quality(pain, evidence),
+    }
+    breakdown = {
+        key: round(max(0.0, min(10.0, float(bd.get(key, default)))), 2)
+        for key, default in defaults.items()
+    }
+    weights = {
+        "pain_intensity": 0.2,
+        "frequency": 0.17,
+        "wtp": 0.18,
+        "low_competition": 0.13,
+        "feasibility": 0.1,
+        "evergreen": 0.08,
+        "evidence_quality": 0.14,
+    }
+    score = round(sum(breakdown[key] * weight for key, weight in weights.items()), 2)
+    pain_summary = pain.title.rstrip(".?")[:100]
+    default_mvp = f"Run a paid concierge test that solves: {pain_summary}."
+    default_icp = f"People working in {pain.niche} who participate in r/{pain.subreddit or 'relevant communities'}"
+    default_why_now = (
+        f"The issue appears across {pain.post_count} unique source"
+        f"{'s' if pain.post_count != 1 else ''} with {pain.willingness_to_pay_signal} payment intent."
+    )
+    return RankedPain(
+        rank=0,
+        pain=pain,
+        jev=gate,
+        prosecutor=pro,
+        defense=con,
+        evidence=evidence,
+        final_score=score,
+        score_breakdown=breakdown,
+        mvp_idea=str(data.get("mvp_idea") or default_mvp),
+        icp=str(data.get("icp") or default_icp),
+        why_now=str(data.get("why_now") or default_why_now),
+    )
+
+
+async def judge_top5(ranked: list[RankedPain]) -> list[RankedPain]:
+    ranked = sorted(ranked, key=lambda r: r.final_score, reverse=True)[: settings.TOP_RESULTS]
+    for i, r in enumerate(ranked, 1):
+        r.rank = i
+    return ranked

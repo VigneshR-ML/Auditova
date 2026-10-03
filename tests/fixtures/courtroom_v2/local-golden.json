@@ -1,0 +1,18 @@
+{
+  "name": "local-courtroom-v2-fixture",
+  "metadata": {
+    "provenance": "local-test-fixture",
+    "public_benchmark": false
+  },
+  "cases": [
+    {
+      "id": "cited-case",
+      "input": {"scenario": "fixture"},
+      "expected": {
+        "minimum_confidence": 0.5,
+        "minimum_citation_audit_bps": 10000
+      },
+      "tags": ["fixture"]
+    }
+  ]
+}
