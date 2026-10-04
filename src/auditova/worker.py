@@ -13,6 +13,7 @@ from .citation_audit import audit_citations_v2, has_v2_citation_data
 from .config import settings
 from .graph import run_pipeline
 from .logging_utils import get_logger
+from .scholarly_mine import ScholarlyCacheRequest
 from .source_capabilities import required_capability_for_source
 from .storage import StorageError, SupabaseStorage
 from .store.orm import ReportArtifact, utcnow
@@ -122,6 +123,22 @@ class ResearchWorker:
     def __init__(self, database: Database):
         self.database = database
 
+    async def _scholarly_cache_request(self, run: Any, selected: list[str]) -> Any:
+        case = await self.database.get_case(run.owner_id, run.case_id)
+        if case.get("cacheMode") != "allow":
+            return None
+        policy_signature = await self.database.source_policy_signature(selected)
+        compatibility_key = self.database.compatibility_key(
+            {**case["input"], "depth": run.depth}, run.source_plan
+        )
+        return ScholarlyCacheRequest(
+            cache=self.database,
+            policy_signature=policy_signature,
+            methodology_version=settings.METHODOLOGY_VERSION,
+            shareable=True,
+            case_compatibility_key=compatibility_key,
+        )
+
     async def process_once(self) -> bool:
         run = await self.database.claim_next_run(settings.WORKER_RELEASE)
         if not run:
@@ -170,6 +187,7 @@ class ResearchWorker:
                     )
                     case = await self.database.get_case(run.owner_id, run.case_id)
                     case_input = {**case["input"], "depth": run.depth}
+                    cache_request = await self._scholarly_cache_request(run, selected)
                     report = (
                         await run_pipeline(
                             case_input["thesis"],
@@ -177,6 +195,7 @@ class ResearchWorker:
                             persist=False,
                             sources=selected,
                             case_input=case_input,
+                            scholarly_cache=cache_request,
                         )
                     ).model_dump(mode="json")
                     await self.database.transition_run(
@@ -391,15 +410,101 @@ class ExportWorker:
         return True
 
 
-async def main() -> None:
+async def _run_bounded_loop(
+    research_worker: ResearchWorker,
+    export_worker: ExportWorker,
+    *,
+    mode: str,
+    max_runtime_seconds: float,
+    max_items: int,
+    poll_seconds: float,
+) -> dict[str, int]:
+    from time import monotonic
+
+    deadline = monotonic() + max_runtime_seconds
+    processed = {"research": 0, "exports": 0, "idle_polls": 0}
+    while processed["research"] + processed["exports"] < max_items:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            break
+        did_work = False
+        if mode in {"all", "research"} and await research_worker.process_once():
+            processed["research"] += 1
+            did_work = True
+        if (
+            mode in {"all", "export"}
+            and processed["research"] + processed["exports"] < max_items
+            and await export_worker.process_once()
+        ):
+            processed["exports"] += 1
+            did_work = True
+        if not did_work:
+            processed["idle_polls"] += 1
+            await asyncio.sleep(min(poll_seconds, max(0.0, remaining)))
+    return processed
+
+
+def _normalize_worker_mode(mode: str | None) -> str:
+    normalized = (mode or settings.WORKER_MODE).strip().lower()
+    if normalized not in {"all", "research", "export"}:
+        raise ValueError("Worker mode must be one of: all, research, export.")
+    return normalized
+
+
+async def run_bounded(
+    mode: str | None = None,
+    *,
+    max_runtime_seconds: float | None = None,
+    max_items: int | None = None,
+    poll_seconds: float | None = None,
+) -> dict[str, int]:
+    normalized_mode = _normalize_worker_mode(mode)
+    runtime = (
+        settings.WORKER_MAX_RUNTIME_SECONDS
+        if max_runtime_seconds is None
+        else float(max_runtime_seconds)
+    )
+    limit = settings.WORKER_MAX_ITEMS_PER_EXECUTION if max_items is None else int(max_items)
+    interval = settings.WORKER_POLL_SECONDS if poll_seconds is None else float(poll_seconds)
+    if runtime <= 0:
+        raise ValueError("Bounded worker runtime must be positive.")
+    if limit < 1:
+        raise ValueError("Bounded worker executions must allow at least one item.")
+    if interval <= 0:
+        raise ValueError("Bounded worker poll interval must be positive.")
+    database = Database()
+    await database.initialize()
+    try:
+        return await _run_bounded_loop(
+            ResearchWorker(database),
+            ExportWorker(database),
+            mode=normalized_mode,
+            max_runtime_seconds=runtime,
+            max_items=limit,
+            poll_seconds=interval,
+        )
+    finally:
+        await database.dispose()
+
+
+async def main(mode: str = "all") -> None:
+    normalized_mode = _normalize_worker_mode(mode)
     database = Database()
     await database.initialize()
     research_worker = ResearchWorker(database)
     export_worker = ExportWorker(database)
     try:
         while True:
-            research_processed = await research_worker.process_once()
-            export_processed = await export_worker.process_once()
+            research_processed = (
+                await research_worker.process_once()
+                if normalized_mode in {"all", "research"}
+                else False
+            )
+            export_processed = (
+                await export_worker.process_once()
+                if normalized_mode in {"all", "export"}
+                else False
+            )
             if not research_processed and not export_processed:
                 await asyncio.sleep(settings.WORKER_POLL_SECONDS)
     finally:
@@ -412,3 +517,11 @@ if __name__ == "__main__":
 
 def run() -> None:
     asyncio.run(main())
+
+
+def run_research_job() -> None:
+    asyncio.run(run_bounded("research"))
+
+
+def run_export_job() -> None:
+    asyncio.run(run_bounded("export"))

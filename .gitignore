@@ -14,6 +14,7 @@ report.json
 out/
 web/node_modules/
 web/.next/
+web/.open-next/
 web/test-results/
 web/playwright-report/
 .DS_Store

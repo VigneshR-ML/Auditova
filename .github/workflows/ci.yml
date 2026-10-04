@@ -54,6 +54,8 @@ jobs:
         run: npm run test
       - name: Build
         run: npm run build
+      - name: Build Cloudflare bundle
+        run: npm run build:cloudflare
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser test

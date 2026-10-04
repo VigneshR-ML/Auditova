@@ -1,0 +1,95 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: auditova-research-worker
+  labels:
+    cloud.googleapis.com/location: <REGION>
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/secrets: >-
+          auditova-database-url:projects/<PROJECT_NUMBER>/secrets/auditova-database-url,
+          auditova-supabase-service-role-key:projects/<PROJECT_NUMBER>/secrets/auditova-supabase-service-role-key,
+          auditova-internal-dispatch-secret:projects/<PROJECT_NUMBER>/secrets/auditova-internal-dispatch-secret,
+          auditova-field-encryption-key:projects/<PROJECT_NUMBER>/secrets/auditova-field-encryption-key,
+          auditova-abuse-hash-secret:projects/<PROJECT_NUMBER>/secrets/auditova-abuse-hash-secret,
+          auditova-openai-api-key:projects/<PROJECT_NUMBER>/secrets/auditova-openai-api-key,
+          auditova-tavily-api-key:projects/<PROJECT_NUMBER>/secrets/auditova-tavily-api-key,
+          auditova-reddit-client-id:projects/<PROJECT_NUMBER>/secrets/auditova-reddit-client-id,
+          auditova-reddit-client-secret:projects/<PROJECT_NUMBER>/secrets/auditova-reddit-client-secret,
+          auditova-reddit-username:projects/<PROJECT_NUMBER>/secrets/auditova-reddit-username,
+          auditova-reddit-password:projects/<PROJECT_NUMBER>/secrets/auditova-reddit-password
+    spec:
+      parallelism: 1
+      taskCount: 1
+      template:
+        spec:
+          maxRetries: 0
+          timeoutSeconds: 3300
+          serviceAccountName: <WORKER_SERVICE_ACCOUNT_EMAIL>
+          containers:
+            - name: research-worker
+              image: <REGION>-docker.pkg.dev/<PROJECT_ID>/<REPOSITORY>/auditova-backend:<IMAGE_TAG>
+              command:
+                - auditova-research-worker
+              env:
+                - name: ENVIRONMENT
+                  value: production
+                - name: SERVICE_ROLE
+                  value: worker
+                - name: WORKER_MODE
+                  value: research
+                - name: WORKER_MAX_RUNTIME_SECONDS
+                  value: "3000"
+                - name: WORKER_MAX_ITEMS_PER_EXECUTION
+                  value: "25"
+                - name: WORKER_POLL_SECONDS
+                  value: "2"
+                - name: SUPABASE_URL
+                  value: https://<SUPABASE_PROJECT_REF>.supabase.co
+                - name: SUPABASE_STORAGE_BUCKET
+                  value: auditova-private
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-database-url
+                - name: SUPABASE_SERVICE_ROLE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-supabase-service-role-key
+                - name: INTERNAL_DISPATCH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-internal-dispatch-secret
+                - name: FIELD_ENCRYPTION_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-field-encryption-key
+                - name: ABUSE_HASH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-abuse-hash-secret
+                - name: OPENAI_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-openai-api-key
+                - name: TAVILY_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-tavily-api-key
+                - name: WORKER_RELEASE
+                  value: <RELEASE_ID>
+                - name: ENABLE_DEMO_RESEARCH
+                  value: "false"
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 1Gi

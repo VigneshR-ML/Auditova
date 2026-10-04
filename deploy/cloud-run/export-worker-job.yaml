@@ -1,0 +1,79 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: auditova-export-worker
+  labels:
+    cloud.googleapis.com/location: <REGION>
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/secrets: >-
+          auditova-database-url:projects/<PROJECT_NUMBER>/secrets/auditova-database-url,
+          auditova-supabase-service-role-key:projects/<PROJECT_NUMBER>/secrets/auditova-supabase-service-role-key,
+          auditova-internal-dispatch-secret:projects/<PROJECT_NUMBER>/secrets/auditova-internal-dispatch-secret,
+          auditova-field-encryption-key:projects/<PROJECT_NUMBER>/secrets/auditova-field-encryption-key,
+          auditova-abuse-hash-secret:projects/<PROJECT_NUMBER>/secrets/auditova-abuse-hash-secret
+    spec:
+      parallelism: 1
+      taskCount: 1
+      template:
+        spec:
+          maxRetries: 0
+          timeoutSeconds: 600
+          serviceAccountName: <WORKER_SERVICE_ACCOUNT_EMAIL>
+          containers:
+            - name: export-worker
+              image: <REGION>-docker.pkg.dev/<PROJECT_ID>/<REPOSITORY>/auditova-backend:<IMAGE_TAG>
+              command:
+                - auditova-export-worker
+              env:
+                - name: ENVIRONMENT
+                  value: production
+                - name: SERVICE_ROLE
+                  value: worker
+                - name: WORKER_MODE
+                  value: export
+                - name: WORKER_MAX_RUNTIME_SECONDS
+                  value: "540"
+                - name: WORKER_MAX_ITEMS_PER_EXECUTION
+                  value: "100"
+                - name: WORKER_POLL_SECONDS
+                  value: "5"
+                - name: SUPABASE_URL
+                  value: https://<SUPABASE_PROJECT_REF>.supabase.co
+                - name: SUPABASE_STORAGE_BUCKET
+                  value: auditova-private
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-database-url
+                - name: SUPABASE_SERVICE_ROLE_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-supabase-service-role-key
+                - name: INTERNAL_DISPATCH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-internal-dispatch-secret
+                - name: FIELD_ENCRYPTION_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-field-encryption-key
+                - name: ABUSE_HASH_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      key: <SECRET_VERSION>
+                      name: auditova-abuse-hash-secret
+                - name: WORKER_RELEASE
+                  value: <RELEASE_ID>
+                - name: ENABLE_DEMO_RESEARCH
+                  value: "false"
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 512Mi

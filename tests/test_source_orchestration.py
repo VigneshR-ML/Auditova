@@ -140,7 +140,13 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
             return None
 
         async def get_case(self, owner_id: str, case_id: str):
-            return {"input": {"thesis": "Invoice follow-up for agencies"}}
+            return {"input": {"thesis": "Invoice follow-up for agencies"}, "cacheMode": "fresh"}
+
+        async def source_policy_signature(self, sources: list[str]) -> str:
+            return "test-policy"
+
+        def compatibility_key(self, payload: dict, source_plan=None) -> str:
+            return "test-compatibility"
 
         async def publish_report(
             self,
@@ -166,7 +172,13 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
             }
 
     async def fake_pipeline(
-        thesis: str, run_id: str, *, persist: bool, sources: list[str], case_input: dict
+        thesis: str,
+        run_id: str,
+        *,
+        persist: bool,
+        sources: list[str],
+        case_input: dict,
+        scholarly_cache=None,
     ):
         captured_sources.extend(sources)
         return PipelineResult()

@@ -31,6 +31,8 @@ dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.6", "mypy>=1.11"]
 [project.scripts]
 auditova = "auditova.cli:main"
 auditova-worker = "auditova.worker:run"
+auditova-research-worker = "auditova.worker:run_research_job"
+auditova-export-worker = "auditova.worker:run_export_job"
 
 [build-system]
 requires = ["hatchling"]

@@ -22,6 +22,12 @@ from sqlalchemy.ext.asyncio import (
 
 from ..config import settings
 from ..source_capabilities import required_capability_for_source
+from ..source_query_cache import (
+    CachedSourceQuery,
+    SourceQueryScope,
+    checked_documents,
+    normalize_source_query,
+)
 from .orm import (
     ActivationGate,
     AuditEvent,
@@ -42,6 +48,7 @@ from .orm import (
     QuotaEntry,
     QuotaPeriod,
     ReportArtifact,
+    ResearchEvidenceCache,
     ResearchRun,
     ResearchSnapshot,
     RunStage,
@@ -127,6 +134,12 @@ def utc_instant(value: datetime | None) -> str | None:
         return None
     moment = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
     return moment.astimezone(UTC).isoformat()
+
+
+def _aware_instant(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def audit_entry_hash(
@@ -1140,7 +1153,7 @@ class Database:
                 version=version,
                 report=report,
                 summary=self._report_summary(report),
-                methodology_version="1.5",
+                methodology_version=settings.METHODOLOGY_VERSION,
                 source_manifest=source_manifest,
                 model_manifest=model_manifest,
                 fresh_until=utcnow() + timedelta(days=settings.REPORT_FRESH_DAYS),
@@ -1152,6 +1165,150 @@ class Database:
             run.artifact_id = artifact.id
             await self._finish_run(session, run, "completed", None, "Report published.")
             return artifact
+
+    async def source_policy_signature(self, sources: list[str]) -> str:
+        """Digest the exact approved source-policy state used for a cache scope."""
+        unique_sources = sorted({source for source in sources if source})
+        if not unique_sources:
+            raise RepositoryError(
+                "SOURCE_POLICY_BLOCKED", "A cache scope requires at least one source."
+            )
+        async with self.sessions() as session:
+            policies = {
+                policy.source: policy
+                for policy in (
+                    await session.scalars(
+                        select(SourcePolicy).where(SourcePolicy.source.in_(unique_sources))
+                    )
+                ).all()
+            }
+        rows = []
+        for source in unique_sources:
+            policy = policies.get(source)
+            if not policy:
+                raise RepositoryError(
+                    "SOURCE_POLICY_BLOCKED", f"No current source policy exists for {source}."
+                )
+            rows.append(
+                {
+                    "source": source,
+                    "policy_version": policy.policy_version,
+                    "commercial_status": policy.commercial_status,
+                    "production_enabled": policy.production_enabled,
+                    "reviewed_at": utc_instant(policy.reviewed_at),
+                    "review_due_at": utc_instant(policy.review_due_at),
+                }
+            )
+        return canonical_json_hash(
+            {
+                "environment": settings.ENVIRONMENT,
+                "methodology": settings.METHODOLOGY_VERSION,
+                "sources": rows,
+            }
+        )
+
+    async def get_source_query(self, *, query_key: str) -> CachedSourceQuery | None:
+        async with self.sessions.begin() as session:
+            row = await session.scalar(
+                select(ResearchEvidenceCache).where(ResearchEvidenceCache.query_key == query_key)
+            )
+            if not row:
+                return None
+            expires_at = _aware_instant(row.expires_at)
+            if expires_at <= utcnow():
+                await session.delete(row)
+                return None
+            row.hit_count += 1
+            row.last_used_at = utcnow()
+            return CachedSourceQuery(
+                documents=tuple(row.source_documents or []),
+                policy_signature=row.policy_signature,
+                methodology_version=row.methodology_version,
+                created_at=_aware_instant(row.created_at),
+            )
+
+    async def store_source_query(
+        self,
+        *,
+        query_key: str,
+        scope: SourceQueryScope,
+        documents: list[dict[str, Any]],
+        payload_bytes: int,
+        expires_at: datetime,
+    ) -> None:
+        if not scope.shareable:
+            raise RepositoryError(
+                "EVIDENCE_CACHE_PRIVATE",
+                "Private research inputs must not enter the shared evidence cache.",
+            )
+        cleaned, measured_bytes = checked_documents(documents)
+        if measured_bytes != payload_bytes:
+            raise RepositoryError(
+                "EVIDENCE_CACHE_SIZE_MISMATCH",
+                "Cached payload size does not match the supplied document bytes.",
+            )
+        values = {
+            "id": str(uuid4()),
+            "query_key": query_key,
+            "normalized_query": normalize_source_query(scope.query),
+            "source_kind": scope.source_kind,
+            "sources": sorted(set(scope.sources)),
+            "policy_signature": scope.policy_signature,
+            "methodology_version": scope.methodology_version,
+            "shareable": True,
+            "source_documents": cleaned,
+            "document_count": len(cleaned),
+            "payload_bytes": measured_bytes,
+            "hit_count": 0,
+            "case_compatibility_key": scope.case_compatibility_key or None,
+            "expires_at": _aware_instant(expires_at),
+        }
+        async with self.sessions.begin() as session:
+            await self._upsert(
+                session,
+                ResearchEvidenceCache,
+                values,
+                conflict_columns=["query_key"],
+                update_columns=[name for name in values if name not in {"id", "query_key"}],
+            )
+            await self._enforce_source_query_cache_limits(session)
+
+    async def purge_source_query_cache(self, *, now: datetime | None = None) -> int:
+        current = _aware_instant(now) if now is not None else utcnow()
+        async with self.sessions.begin() as session:
+            expired = await session.execute(
+                delete(ResearchEvidenceCache).where(ResearchEvidenceCache.expires_at <= current)
+            )
+            removed = expired.rowcount or 0
+            removed += await self._enforce_source_query_cache_limits(session)
+            return removed
+
+    async def _enforce_source_query_cache_limits(self, session: AsyncSession) -> int:
+        removed = 0
+        rows = list(
+            (
+                await session.scalars(
+                    select(ResearchEvidenceCache).order_by(
+                        ResearchEvidenceCache.last_used_at.is_(None).desc(),
+                        ResearchEvidenceCache.last_used_at.asc(),
+                        ResearchEvidenceCache.created_at.asc(),
+                    )
+                )
+            ).all()
+        )
+        over_rows = max(0, len(rows) - settings.EVIDENCE_CACHE_MAX_ROWS)
+        for row in rows[:over_rows]:
+            await session.delete(row)
+            removed += 1
+        remaining = rows[over_rows:]
+        total_bytes = sum(row.payload_bytes or 0 for row in remaining)
+        for row in remaining:
+            if total_bytes <= settings.EVIDENCE_CACHE_MAX_BYTES:
+                break
+            total_bytes -= row.payload_bytes or 0
+            await session.delete(row)
+            removed += 1
+        return removed
 
     async def fail_run(self, run_id: str, lease_token: str, code: str, message: str) -> bool:
         async with self.sessions.begin() as session:
@@ -2676,6 +2833,11 @@ class Database:
             "excludedTerms": normalize_list(payload.get("excludedTerms")),
         }
 
+    def compatibility_key(
+        self, payload: dict[str, Any], source_plan: list[dict[str, Any]] | None = None
+    ) -> str:
+        return self._compatibility_key(payload, source_plan)
+
     def _compatibility_key(
         self, payload: dict[str, Any], source_plan: list[dict[str, Any]] | None = None
     ) -> str:
@@ -2697,7 +2859,7 @@ class Database:
                 "input": self._normalized_input(payload),
                 "depth": payload.get("depth"),
                 "sources": sources,
-                "methodology": "1.5",
+                "methodology": settings.METHODOLOGY_VERSION,
             }
         )
 

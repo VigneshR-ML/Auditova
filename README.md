@@ -42,9 +42,10 @@ before building the web image.
 
 ## Production Boundary
 
-- Apply `supabase/migrations/202609280001_initial_control_plane.sql` to the target Supabase
-  project before deployment. It creates the control-plane schema, RLS policies, and narrow
-  public projections.
+- Apply every file in `supabase/migrations`, in filename order, to the target Supabase
+  project before deployment, including `202610040001_research_evidence_cache.sql`.
+  Migrations create the control-plane schema, intelligence tables, audit ledger,
+  RLS policies, and narrow public projections.
 - `ENVIRONMENT=production` refuses SQLite. Use a `postgresql+asyncpg://` database URL and
   run only a migrated schema.
 - Browser requests pass through `web/app/api/v1/[...path]/route.ts`, which obtains the
@@ -54,6 +55,12 @@ before building the web image.
 - Exports are durable jobs. The worker generates CSV and JSON artifacts into a private
   Supabase bucket and the API issues short-lived signed URLs only after a job is ready.
   PDF exports fail closed until an approved renderer is configured.
+- Production uses scheduled Cloud Run Jobs: `auditova-research-worker` and
+  `auditova-export-worker`. Local development can still use `auditova-worker`.
+- Cloudflare web is built with `npm --prefix web run build:cloudflare`; no R2-backed
+  incremental cache is configured before the first paid customer.
+- Deploy Cloud Run with placeholders replaced from `deploy/cloud-run/*.yaml` and
+  `deploy/cloud-run/deploy.sh`; only Secret Manager holds production secrets.
 
 ## Verification
 
@@ -61,7 +68,7 @@ before building the web image.
 ruff check src tests
 mypy src
 pytest -q
-cd web && npm run lint && npm run build
+cd web && npm run lint && npm run build && npm run build:cloudflare
 ```
 
 Frontend component, API-client integration, and browser smoke tests are part of the

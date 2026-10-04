@@ -474,6 +474,32 @@ class EvidenceCorpus(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ResearchEvidenceCache(Base):
+    __tablename__ = "research_evidence_cache"
+    __table_args__ = (
+        UniqueConstraint("query_key", name="research_evidence_cache_query_key"),
+        Index("research_evidence_cache_expires_idx", "expires_at"),
+        Index("research_evidence_cache_used_idx", "last_used_at", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUID_STRING, primary_key=True)
+    query_key: Mapped[str] = mapped_column(String(64), index=True)
+    normalized_query: Mapped[str] = mapped_column(Text)
+    source_kind: Mapped[str] = mapped_column(String(32), default="scholarly")
+    sources: Mapped[list[str]] = mapped_column(JSON, default=list)
+    policy_signature: Mapped[str] = mapped_column(String(64))
+    methodology_version: Mapped[str] = mapped_column(String(32))
+    shareable: Mapped[bool] = mapped_column(Boolean, default=True)
+    source_documents: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    document_count: Mapped[int] = mapped_column(Integer, default=0)
+    payload_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    hit_count: Mapped[int] = mapped_column(Integer, default=0)
+    case_compatibility_key: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PainCluster(Base):
     __tablename__ = "pain_clusters"
     __table_args__ = (

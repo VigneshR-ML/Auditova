@@ -15,7 +15,7 @@ If severity is unclear, start higher. Never paste tokens, connection strings, us
 ## First Ten Minutes
 
 1. Open a timestamped incident channel and private incident document.
-2. Record reporter, symptom, first known occurrence, affected surfaces, release SHA, Railway deployment IDs, and providers' status-page state.
+2. Record reporter, symptom, first known occurrence, affected surfaces, release image tag, Cloud Run revisions/executions, Cloudflare deployment ID, and providers' status-page state.
 3. Assign roles and severity.
 4. Freeze deploys and unrelated production changes.
 5. Preserve logs before retention windows expire. Redact secrets and personal data.
@@ -27,19 +27,19 @@ If severity is unclear, start higher. Never paste tokens, connection strings, us
 Run from a trusted operator machine without shell tracing:
 
 ```bash
-curl --fail --show-error --silent https://api.<domain>/health
+curl --fail --show-error --silent "${AUDITOVA_API_URL%/}/health"
 curl --fail --show-error --silent https://app.<domain>/ >/dev/null
 dig +short app.<domain> @1.1.1.1
-dig +short api.<domain> @1.1.1.1
+dig +short app.<domain> @8.8.8.8
 ```
 
 Check, in order:
 
-1. Railway deploy state, health, CPU, memory, restart count, and API/web/worker logs.
+1. Cloud Run revisions, service/job execution state, scheduler history, CPU, memory, restart count, and API/web/worker logs.
 2. Supabase status, database connections, slow queries, auth logs, storage errors, and recent schema changes.
 3. Queue shape in `research_runs` and `export_jobs`: queued age, in-progress heartbeat age, and failure codes.
 4. Paddle status and notification delivery only when billing is affected.
-5. DNS answers and TLS certificate state only when requests do not reach Railway.
+5. DNS answers and TLS certificate state only when requests do not reach Cloudflare or Cloud Run.
 6. The last known-good release and the diff from the active release.
 
 Do not run the production verifier repeatedly during a database saturation event; it opens additional connections. One controlled run is enough after capacity stabilizes.
@@ -48,19 +48,19 @@ Do not run the production verifier repeatedly during a database saturation event
 
 ### API Or Web Outage
 
-1. If the incident began immediately after deploy, roll back the affected Railway service to the recorded last-known-good deployment.
+1. If the incident began immediately after deploy, roll back the affected Cloud Run service/job or Cloudflare deployment to the recorded last-known-good image tag/deployment.
 2. Keep API and web versions compatible; roll both back when the API contract changed.
 3. Verify `/health`, `/`, login, and one read-only authenticated request.
 4. If rollback fails, disable the public entry point and post a status update.
 
 ### Worker Or Queue Failure
 
-1. Scale worker to zero if jobs are corrupting data, retrying aggressively, or consuming uncontrolled provider spend.
+1. Pause both Cloud Scheduler triggers if jobs are corrupting data, retrying aggressively, or consuming uncontrolled provider spend.
 2. Do not delete queued or in-progress rows during triage.
 3. Identify the oldest queued run, stale heartbeat count, and common error code using read-only SQL.
 4. Roll back worker only if old code can safely process the existing queue schema and payloads.
-5. Restore one worker replica, observe one job end-to-end, then drain gradually.
-6. Remember that the current production worker blocks research execution until a production adapter is implemented; do not misclassify that known behavior as provider success.
+5. Trigger the affected worker job manually once, observe one job end-to-end, then restore its schedule and drain gradually.
+6. Verify the queued run uses a currently approved production source policy; an intentionally blocked source is fail-closed behavior, not provider success.
 
 ### Supabase Database Or Auth
 
@@ -83,10 +83,10 @@ Do not run the production verifier repeatedly during a database saturation event
 ### Suspected Secret Compromise
 
 1. Declare SEV-1 if a service-role key, database credential, Paddle secret, field-encryption key, or signing secret may be exposed.
-2. Revoke or rotate the exposed credential at its source first, then update Railway services and redeploy.
+2. Revoke or rotate the exposed credential at its source first, then update Secret Manager/Cloudflare and redeploy.
 3. Rotate independently: Supabase service-role/anon keys, database password, Paddle API key, Paddle webhook secret, `INTERNAL_DISPATCH_SECRET`, and `ABUSE_HASH_SECRET` as applicable.
 4. Treat `FIELD_ENCRYPTION_KEY` separately: rotating it can make existing ciphertext unreadable. Preserve the old key securely and use an approved data-migration plan.
-5. Search Git history, CI logs, Railway logs, build artifacts, browser bundles, support tickets, and chat for exposure. Remove public artifacts but preserve forensic evidence.
+5. Search Git history, CI logs, Cloud Run/Cloudflare logs, build artifacts, browser bundles, support tickets, and chat for exposure. Remove public artifacts but preserve forensic evidence.
 6. Review provider audit logs for use from unexpected identities, IPs, or times.
 
 ### Paddle Or Billing
@@ -102,8 +102,8 @@ Do not run the production verifier repeatedly during a database saturation event
 
 1. Compare authoritative DNS with `1.1.1.1` and `8.8.8.8`.
 2. Restore recorded CNAMEs and remove conflicting A/AAAA records.
-3. Do not disable TLS validation. Wait for Railway certificate issuance and propagation.
-4. Prefer Railway deployment rollback over DNS rollback when traffic already reaches Railway.
+3. Do not disable TLS validation. Wait for Cloudflare certificate issuance and propagation.
+4. Prefer Cloud Run/Cloudflare deployment rollback over DNS rollback when traffic already reaches Cloudflare.
 
 ## Recovery Verification
 
@@ -113,7 +113,7 @@ Do not run the production verifier repeatedly during a database saturation event
 4. Test login, tenant isolation, one read-only flow, one write flow, and private export access.
 5. Test one approved source-adapter run only if research is in scope; record evidence.
 6. Test Paddle checkout/webhook only if billing was affected; reconcile the provider record and database record.
-7. Restore worker at one replica and watch one job before allowing normal queue drain.
+7. Trigger the affected worker job manually once and watch one job before allowing normal queue drain.
 8. The IC obtains two-person approval before declaring recovery.
 
 ## Communications

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
@@ -10,6 +11,14 @@ from .logging_utils import get_logger
 from .models import PainCandidate, RawPost
 from .normalize import WTP_EXPLICIT, WTP_IMPLICIT, _relevance_score, _signal_strength
 from .scout import generate_seed_queries
+from .source_query_cache import (
+    CachedSourceQuery,
+    SourceQueryCache,
+    SourceQueryScope,
+    cache_expiry,
+    checked_documents,
+    source_query_key,
+)
 from .tools.scholarly import SOURCES as SCHOLARLY_SOURCES
 from .tools.scholarly import ScholarlyResult, search_scholarly
 
@@ -21,6 +30,91 @@ SOURCE_LABELS: dict[str, str] = {
     "europe_pmc": "Europe PMC",
     "crossref": "Crossref",
 }
+
+
+@dataclass(frozen=True)
+class ScholarlyCacheRequest:
+    cache: SourceQueryCache
+    policy_signature: str
+    methodology_version: str
+    shareable: bool
+    case_compatibility_key: str = ""
+
+
+def _cached_results(cached: CachedSourceQuery, selected: list[str]) -> list[ScholarlyResult] | None:
+    selected_set = set(selected)
+    results: list[ScholarlyResult] = []
+    for document in cached.documents:
+        if not isinstance(document, dict):
+            return None
+        source = document.get("source")
+        title = document.get("title")
+        url = document.get("url")
+        if source not in selected_set or not title or not url:
+            return None
+        authors = document.get("authors")
+        results.append(
+            ScholarlyResult(
+                source=source,
+                title=str(title),
+                url=str(url),
+                snippet=str(document.get("snippet") or ""),
+                abstract=str(document.get("abstract") or ""),
+                authors=list(authors) if isinstance(authors, list) else [],
+                published_date=str(document.get("published_date") or ""),
+                doi=str(document.get("doi") or ""),
+                open_access_url=str(document.get("open_access_url") or ""),
+            )
+        )
+    return results
+
+
+async def _cached_search(
+    request: ScholarlyCacheRequest,
+    query: str,
+    selected: list[str],
+    per_source: int,
+    user_agent: str,
+    contact_email: str,
+) -> tuple[list[ScholarlyResult], bool]:
+    scope = SourceQueryScope(
+        source_kind="scholarly",
+        query=query,
+        sources=tuple(selected),
+        max_results_per_source=per_source,
+        policy_signature=request.policy_signature,
+        methodology_version=request.methodology_version,
+        environment=settings.ENVIRONMENT,
+        shareable=request.shareable,
+        case_compatibility_key=request.case_compatibility_key,
+    )
+    key = source_query_key(scope)
+    try:
+        cached = await request.cache.get_source_query(query_key=key)
+    except Exception as exc:  # noqa: BLE001 - cache must never block approved research
+        log.warning("scholarly_cache_read_failed", query=query, error=str(exc))
+        cached = None
+    if (
+        cached is not None
+        and cached.policy_signature == scope.policy_signature
+        and cached.methodology_version == scope.methodology_version
+    ):
+        results = _cached_results(cached, selected)
+        if results is not None:
+            return results, True
+    results = await search_scholarly(query, selected, per_source, user_agent, contact_email)
+    try:
+        cleaned, payload_bytes = checked_documents([dict(result) for result in results])
+        await request.cache.store_source_query(
+            query_key=key,
+            scope=scope,
+            documents=cleaned,
+            payload_bytes=payload_bytes,
+            expires_at=cache_expiry(ttl_days=settings.EVIDENCE_CACHE_TTL_DAYS),
+        )
+    except Exception as exc:  # noqa: BLE001 - cache must never block approved research
+        log.warning("scholarly_cache_write_failed", query=query, error=str(exc))
+    return results, False
 
 
 def scholarly_contact() -> tuple[str, str]:
@@ -108,6 +202,7 @@ async def mine_scholarly(
     max_results_per_source: int | None = None,
     max_queries: int | None = None,
     case_input: dict[str, Any] | None = None,
+    query_cache: ScholarlyCacheRequest | None = None,
 ) -> tuple[list[PainCandidate], dict]:
     run_id = run_id or str(uuid4())[:8]
     selected = selected_scholarly_sources(sources)
@@ -130,12 +225,26 @@ async def mine_scholarly(
     queries = seeds[:query_budget]
     all_pains: list[PainCandidate] = []
     total_results = 0
+    cache_hits = 0
+    live_queries = 0
     for query in queries:
+        cache_hit = False
         try:
-            results = await search_scholarly(query, selected, per_source, user_agent, contact_email)
+            if query_cache is not None and query_cache.shareable:
+                results, cache_hit = await _cached_search(
+                    query_cache, query, selected, per_source, user_agent, contact_email
+                )
+            else:
+                results = await search_scholarly(
+                    query, selected, per_source, user_agent, contact_email
+                )
         except ValueError as exc:
             log.warning("scholarly_query_rejected", query=query, error=str(exc))
             continue
+        if cache_hit:
+            cache_hits += 1
+        else:
+            live_queries += 1
         total_results += len(results)
         for result in results:
             pain = result_to_pain(result, niche, run_id, query)
@@ -146,6 +255,8 @@ async def mine_scholarly(
         "data_mode": "scholarly",
         "sources_contacted": selected,
         "queries_run": len(queries),
+        "cache_hits": cache_hits,
+        "live_queries": live_queries,
         "total_results": total_results,
         "total_posts": total_results,
         "unique_pains": len(all_pains),

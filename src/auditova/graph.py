@@ -22,7 +22,7 @@ from .dedup import dedup_and_aggregate, text_similarity
 from .logging_utils import get_logger
 from .models import FinalReport, GateVerdict, PainCandidate
 from .recursive import recursive_mine
-from .scholarly_mine import SCHOLARLY_SOURCES, mine_scholarly
+from .scholarly_mine import SCHOLARLY_SOURCES, ScholarlyCacheRequest, mine_scholarly
 from .store.db import FileStore
 from .worth_gate import gate_classify_batch
 
@@ -56,6 +56,7 @@ class CourtState(TypedDict, total=False):
     run_id: str
     sources: list[str]
     case_input: dict[str, Any]
+    scholarly_cache: ScholarlyCacheRequest | None
     pains: list[PainCandidate]
     verdicts: list[GateVerdict]
     shortlist: list[PainCandidate]
@@ -86,6 +87,7 @@ async def _mine_node(state: CourtState) -> CourtState:
                 max_queries=budget["scholarlyQueries"],
                 max_results_per_source=budget["scholarlyResults"],
                 case_input=case_input,
+                query_cache=state.get("scholarly_cache"),
             ),
             recursive_mine(
                 state["niche"],
@@ -131,6 +133,7 @@ async def _mine_node(state: CourtState) -> CourtState:
             max_queries=budget["scholarlyQueries"],
             max_results_per_source=budget["scholarlyResults"],
             case_input=case_input,
+            query_cache=state.get("scholarly_cache"),
         )
     elif reddit_selected or not requested:
         pains, stats = await recursive_mine(
@@ -257,6 +260,7 @@ async def run_pipeline(
     persist: bool = True,
     sources: Sequence[str] | None = None,
     case_input: dict[str, Any] | None = None,
+    scholarly_cache: ScholarlyCacheRequest | None = None,
 ) -> FinalReport:
     from .models import RankedPain
 
@@ -267,6 +271,7 @@ async def run_pipeline(
             "run_id": run_id or str(uuid4())[:8],
             "sources": sources or [],
             "case_input": case_input or {},
+            "scholarly_cache": scholarly_cache,
         }
     )
     top5_raw = (final.get("report", {}).get("top5") or [])[: settings.TOP_RESULTS]
