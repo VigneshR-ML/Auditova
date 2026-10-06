@@ -49,7 +49,7 @@ def _item(source: str = "github") -> RawItem:
     )
 
 
-def test_catalog_has_80_plus_sources_and_only_documented_scholarly_sources_are_live() -> None:
+def test_catalog_has_80_plus_sources_and_only_reviewed_sources_are_live() -> None:
     live = {
         entry.source
         for entry in DEFAULT_CATALOG.entries.values()
@@ -57,13 +57,32 @@ def test_catalog_has_80_plus_sources_and_only_documented_scholarly_sources_are_l
     }
 
     assert len(DEFAULT_CATALOG.entries) >= 80
-    assert live == {"openalex", "arxiv", "europe_pmc", "crossref"}
+    assert live == {
+        "openalex",
+        "arxiv",
+        "europe_pmc",
+        "crossref",
+        "hacker_news",
+        "stack_exchange",
+        "github",
+        "sec_edgar",
+        "cordis",
+    }
     assert {entry.state for entry in DEFAULT_CATALOG.entries.values()} == set(SourceState)
     assert all(
         entry.capability.policy_verified
         for entry in DEFAULT_CATALOG.entries.values()
         if entry.state is SourceState.LIVE
     )
+    web_entries = {
+        entry.source: entry
+        for entry in DEFAULT_CATALOG.entries.values()
+        if entry.source in {"hacker_news", "stack_exchange", "github", "sec_edgar", "cordis"}
+    }
+    assert {entry.capability.feature_flag for entry in web_entries.values()} == {"sources.web"}
+    assert {entry.capability.legal_acknowledgement for entry in web_entries.values()} == {
+        "source_policy_v1"
+    }
 
 
 @pytest.mark.asyncio
@@ -93,7 +112,7 @@ async def test_non_live_catalogued_source_cannot_make_a_live_request() -> None:
     context = _context(fixtures=True)
 
     with pytest.raises(AdapterActivationError, match="catalog state is SHADOW"):
-        await DEFAULT_CATALOG.collect("github", SourceQuery("payments"), context)
+        await DEFAULT_CATALOG.collect("g2", SourceQuery("payments"), context)
 
 
 @pytest.mark.asyncio
@@ -169,6 +188,24 @@ def test_retry_after_parses_delta_and_http_dates() -> None:
     assert parse_retry_after("5", now) == 5
     assert parse_retry_after(future, now) == 7
     assert parse_retry_after("not-a-date", now) is None
+
+
+def test_rebuilt_adapter_response_does_not_decode_gzip_twice() -> None:
+    import gzip
+
+    from auditova.sources.types import _rebuild_response
+
+    decoded = b'{"items": []}'
+    request = httpx.Request("GET", "https://api.github.com/search/repositories")
+    rebuilt = _rebuild_response(
+        200,
+        httpx.Headers({"content-encoding": "gzip", "content-type": "application/json"}),
+        gzip.decompress(gzip.compress(decoded)),
+        request,
+    )
+
+    assert rebuilt.json() == {"items": []}
+    assert "content-encoding" not in rebuilt.headers
 
 
 class _UnavailablePostgres:

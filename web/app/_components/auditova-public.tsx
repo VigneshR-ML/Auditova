@@ -339,7 +339,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
         </SectionHeading>
         <div className="source-coverage-grid">
           {[
-            { category: "Community", sources: ["Hacker News", "Reddit"], enabled: 1, review: 1 },
+            { category: "Community", sources: ["Hacker News", "Reddit"], enabled: 1, review: 0 },
             { category: "Technical", sources: ["Stack Exchange", "GitHub"], enabled: 2, review: 0 },
             { category: "R&D", sources: ["OpenAlex", "CORDIS"], enabled: 2, review: 0 },
             { category: "Company", sources: ["SEC EDGAR"], enabled: 1, review: 0 },

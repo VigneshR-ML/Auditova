@@ -87,9 +87,11 @@ class Settings(BaseSettings):
     SCHOLARLY_MAX_RESULTS_PER_SOURCE: int = 10
     SCHOLARLY_MAX_QUERIES: int = 6
     # The catalog is fail-closed: only policy-approved LIVE adapters can make requests.
-    SOURCE_ADAPTER_FEATURE_FLAGS: str = "sources.scholarly"
-    SOURCE_ADAPTER_POLICY_APPROVALS: str = "openalex,arxiv,europe_pmc,crossref"
-    SOURCE_ADAPTER_LEGAL_ACKNOWLEDGEMENTS: str = "scholarly_metadata_v1"
+    SOURCE_ADAPTER_FEATURE_FLAGS: str = "sources.scholarly,sources.web"
+    SOURCE_ADAPTER_POLICY_APPROVALS: str = (
+        "openalex,arxiv,europe_pmc,crossref,hacker_news,stack_exchange,github,sec_edgar,cordis"
+    )
+    SOURCE_ADAPTER_LEGAL_ACKNOWLEDGEMENTS: str = "scholarly_metadata_v1,source_policy_v1"
     SOURCE_ADAPTER_FIXTURES_ENABLED: bool = False
     SOURCE_ADAPTER_TIMEOUT_SECONDS: float = 15.0
     SOURCE_ADAPTER_CONNECT_TIMEOUT_SECONDS: float = 5.0

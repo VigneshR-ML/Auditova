@@ -34,9 +34,12 @@ from .types import (
     SourceQuery,
     SourceState,
 )
+from .web_adapters import WEB_SOURCE_SET, WEB_SOURCES, WebSearchAdapter
 
 __all__ = [
     "DEFAULT_CATALOG",
+    "WEB_SOURCES",
+    "WEB_SOURCE_SET",
     "Activation",
     "AdapterActivationError",
     "AdapterCatalog",
@@ -60,6 +63,7 @@ __all__ = [
     "SourceLimit",
     "SourceQuery",
     "SourceState",
+    "WebSearchAdapter",
     "parse_retry_after",
     "roadmap_entries",
 ]

@@ -130,6 +130,32 @@ class Health:
     details: Mapping[str, str] = field(default_factory=dict)
 
 
+def _rebuild_response(
+    status_code: int,
+    headers: httpx.Headers,
+    content: bytes,
+    request: httpx.Request,
+) -> httpx.Response:
+    """Rebuild a response from already-decoded bytes.
+
+    The framing headers must not travel to the rebuilt response: httpx would
+    otherwise decode the bytes a second time and fail on gzip payloads.
+    """
+    headers_without_framing = httpx.Headers(
+        [
+            (key, value)
+            for key, value in headers.multi_items()
+            if key.lower() not in {"content-encoding", "content-length", "transfer-encoding"}
+        ]
+    )
+    return httpx.Response(
+        status_code,
+        headers=headers_without_framing,
+        content=content,
+        request=request,
+    )
+
+
 class SourceAdapter(Protocol):
     """A source implementation that can be registered without ORM coupling."""
 
@@ -243,11 +269,12 @@ class AdapterContext:
                             raise ValueError("source response exceeded configured byte limit")
                 finally:
                     await response.aclose()
-                return httpx.Response(
+                # aiter_bytes() already decoded the body; see _rebuild_response.
+                return _rebuild_response(
                     response.status_code,
-                    headers=response.headers,
-                    content=bytes(content),
-                    request=request,
+                    response.headers,
+                    bytes(content),
+                    request,
                 )
 
         return await self.governor.run(capability.source, host, send)

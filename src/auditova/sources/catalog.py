@@ -20,6 +20,7 @@ from .types import (
     SourceQuery,
     SourceState,
 )
+from .web_adapters import WEB_SOURCE_SET, WebSearchAdapter
 
 log = get_logger(__name__)
 
@@ -48,7 +49,7 @@ class Activation:
 
 
 # The roadmap uses stable slugs so source manifests never need schema changes.
-# Only the four documented scholarly policies are marked verified and LIVE.
+# Only reviewed policies with approved live collectors are marked LIVE.
 _LIVE_SCHOLARLY: tuple[tuple[str, str, str], ...] = (
     ("openalex", "OpenAlex", "api.openalex.org"),
     ("arxiv", "arXiv", "export.arxiv.org"),
@@ -56,12 +57,19 @@ _LIVE_SCHOLARLY: tuple[tuple[str, str, str], ...] = (
     ("crossref", "Crossref", "api.crossref.org"),
 )
 
+# The five approved public-web sources. Each hits one documented public JSON
+# API via WebSearchAdapter; see web_adapters.py for hosts and parsers.
+_LIVE_WEB: tuple[tuple[str, str, str], ...] = (
+    ("hacker_news", "Hacker News", "hn.algolia.com"),
+    ("stack_exchange", "Stack Exchange", "api.stackexchange.com"),
+    ("github", "GitHub", "api.github.com"),
+    ("sec_edgar", "SEC EDGAR", "efts.sec.gov"),
+    ("cordis", "CORDIS", "cordis.europa.eu"),
+)
+
 # Shadow entries use recorded fixtures only. They remain non-networking even if
 # a flag is accidentally enabled, making policy review and client approval explicit.
 _SHADOW: tuple[str, ...] = (
-    "github",
-    "hacker_news",
-    "stack_exchange",
     "reddit",
     "discourse",
     "g2",
@@ -115,8 +123,6 @@ _GATED: tuple[str, ...] = (
 )
 
 _DORMANT: tuple[str, ...] = (
-    "cordis",
-    "sec_edgar",
     "pubmed",
     "core",
     "doaj",
@@ -240,6 +246,22 @@ def roadmap_entries() -> tuple[SourceEntry, ...]:
                 ),
             )
         )
+    for source, display_name, host in _LIVE_WEB:
+        entries.append(
+            SourceEntry(
+                source=source,
+                display_name=display_name,
+                wave=_wave_for(source),
+                state=SourceState.LIVE,
+                capability=SourceCapability(
+                    source=source,
+                    allowed_hosts=(host,),
+                    feature_flag="sources.web",
+                    legal_acknowledgement="source_policy_v1",
+                    policy_verified=True,
+                ),
+            )
+        )
     for state, sources in (
         (SourceState.SHADOW, _SHADOW),
         (SourceState.GATED, _GATED),
@@ -280,7 +302,10 @@ class AdapterCatalog:
         generated: dict[str, SourceAdapter] = {}
         for entry in self.entries.values():
             if entry.state is SourceState.LIVE:
-                generated[entry.source] = ScholarlyMetadataAdapter(entry.capability)
+                if entry.source in WEB_SOURCE_SET:
+                    generated[entry.source] = WebSearchAdapter(entry.capability)
+                else:
+                    generated[entry.source] = ScholarlyMetadataAdapter(entry.capability)
             elif entry.state is SourceState.SHADOW:
                 generated[entry.source] = RecordedFixtureAdapter(entry.capability)
             else:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, TypedDict
 from uuid import uuid4
 
@@ -24,6 +24,7 @@ from .models import FinalReport, GateVerdict, PainCandidate
 from .recursive import recursive_mine
 from .scholarly_mine import SCHOLARLY_SOURCES, ScholarlyCacheRequest, mine_scholarly
 from .store.db import FileStore
+from .web_mine import WEB_SOURCE_SET, mine_web
 from .worth_gate import gate_classify_batch
 
 log = get_logger(__name__)
@@ -35,18 +36,24 @@ DEPTH_BUDGETS = {
         "redditPosts": 60,
         "scholarlyQueries": 2,
         "scholarlyResults": 5,
+        "webQueries": 2,
+        "webResults": 5,
     },
     "full": {
         "redditDepth": 1,
         "redditPosts": 180,
         "scholarlyQueries": 4,
         "scholarlyResults": 10,
+        "webQueries": 4,
+        "webResults": 10,
     },
     "deep": {
         "redditDepth": 3,
         "redditPosts": 500,
         "scholarlyQueries": 8,
         "scholarlyResults": 20,
+        "webQueries": 6,
+        "webResults": 20,
     },
 }
 
@@ -71,78 +78,117 @@ async def _court_one(pain: PainCandidate, gate: GateVerdict | None) -> dict:
     return r.model_dump()
 
 
+def _stat_int(stats: Mapping[str, Any], *keys: str) -> int:
+    """First integer found under keys; bools and missing values count as zero."""
+    for key in keys:
+        value = stats.get(key)
+        if isinstance(value, bool):
+            continue
+        if isinstance(value, (int, float)):
+            return int(value)
+    return 0
+
+
+def _merge_mine_stats(
+    parts: list[tuple[list[PainCandidate], dict[str, Any]]],
+    pains: list[PainCandidate],
+    run_id: str,
+) -> dict[str, Any]:
+    """Merge stats from several mining lanes; additive over counts, identity-safe."""
+    stats_dicts = [stats for _, stats in parts]
+    contacted: list[str] = []
+    for stats in stats_dicts:
+        for source in stats.get("sources_contacted") or []:
+            if source not in contacted:
+                contacted.append(source)
+    merged: dict[str, Any] = {
+        "data_mode": "+".join(str(stats.get("data_mode", "unknown")) for stats in stats_dicts),
+        "sources_contacted": contacted,
+        "queries_run": sum(_stat_int(stats, "queries_run") for stats in stats_dicts),
+        "total_results": sum(
+            _stat_int(stats, "total_results", "total_posts") for stats in stats_dicts
+        ),
+        "total_posts": sum(
+            _stat_int(stats, "total_posts", "total_results") for stats in stats_dicts
+        ),
+        "unique_pains": len(pains),
+        "run_id": run_id,
+        "source_note": " ".join(str(stats.get("source_note", "")) for stats in stats_dicts).strip(),
+        "depths": [depth for stats in stats_dicts for depth in (stats.get("depths") or [])],
+    }
+    for stats in stats_dicts:
+        for key, value in stats.items():
+            if key in merged or isinstance(value, bool) or not isinstance(value, int):
+                continue
+            merged[key] = int(merged.get(key, 0)) + int(value)
+    return merged
+
+
 async def _mine_node(state: CourtState) -> CourtState:
     requested = list(dict.fromkeys(s for s in (state.get("sources") or []) if isinstance(s, str)))
     scholarly = [s for s in requested if s in SCHOLARLY_SOURCE_SET]
+    web = [s for s in requested if s in WEB_SOURCE_SET]
     reddit_selected = "reddit" in requested
     case_input = state.get("case_input") or {}
     depth = str(case_input.get("depth", "full"))
     budget = DEPTH_BUDGETS.get(depth, DEPTH_BUDGETS["full"])
-    if scholarly and reddit_selected:
-        scholarly_result, reddit_result = await asyncio.gather(
-            mine_scholarly(
+    run_id = state.get("run_id") or str(uuid4())[:8]
+    results: list[tuple[list[PainCandidate], dict[str, Any]]] = []
+    if not requested:
+        results.append(
+            await recursive_mine(
                 state["niche"],
-                run_id=state.get("run_id") or str(uuid4())[:8],
-                sources=scholarly,
-                max_queries=budget["scholarlyQueries"],
-                max_results_per_source=budget["scholarlyResults"],
-                case_input=case_input,
-                query_cache=state.get("scholarly_cache"),
-            ),
-            recursive_mine(
-                state["niche"],
-                run_id=state.get("run_id") or str(uuid4())[:8],
+                run_id=run_id,
                 max_depth=budget["redditDepth"],
                 max_posts=budget["redditPosts"],
                 case_input=case_input,
-            ),
-        )
-        scholarly_pains, scholarly_stats = scholarly_result
-        reddit_pains, reddit_stats = reddit_result
-        pains = dedup_and_aggregate(scholarly_pains + reddit_pains)
-        contacted = list(
-            dict.fromkeys(
-                scholarly_stats.get("sources_contacted", scholarly)
-                + reddit_stats.get("sources_contacted", ["reddit"])
             )
         )
-        stats = {
-            "data_mode": (
-                f"{scholarly_stats.get('data_mode', 'scholarly')}+"
-                f"{reddit_stats.get('data_mode', 'unknown')}"
-            ),
-            "sources_contacted": contacted,
-            "queries_run": scholarly_stats.get("queries_run", 0)
-            + reddit_stats.get("queries_run", 0),
-            "total_results": scholarly_stats.get("total_results", 0)
-            + reddit_stats.get("total_posts", 0),
-            "total_posts": scholarly_stats.get("total_posts", 0)
-            + reddit_stats.get("total_posts", 0),
-            "unique_pains": len(pains),
-            "run_id": state.get("run_id") or scholarly_stats.get("run_id", ""),
-            "source_note": (
-                f"{scholarly_stats.get('source_note', '')} {reddit_stats.get('source_note', '')}"
-            ).strip(),
-            "depths": reddit_stats.get("depths", []),
-        }
-    elif scholarly:
-        pains, stats = await mine_scholarly(
-            state["niche"],
-            run_id=state.get("run_id") or str(uuid4())[:8],
-            sources=scholarly,
-            max_queries=budget["scholarlyQueries"],
-            max_results_per_source=budget["scholarlyResults"],
-            case_input=case_input,
-            query_cache=state.get("scholarly_cache"),
-        )
-    elif reddit_selected or not requested:
-        pains, stats = await recursive_mine(
-            state["niche"],
-            run_id=state.get("run_id") or str(uuid4())[:8],
-            max_depth=budget["redditDepth"],
-            max_posts=budget["redditPosts"],
-            case_input=case_input,
-        )
+    else:
+        coros = []
+        if scholarly:
+            coros.append(
+                mine_scholarly(
+                    state["niche"],
+                    run_id=run_id,
+                    sources=scholarly,
+                    max_queries=budget["scholarlyQueries"],
+                    max_results_per_source=budget["scholarlyResults"],
+                    case_input=case_input,
+                    query_cache=state.get("scholarly_cache"),
+                )
+            )
+        if web:
+            coros.append(
+                mine_web(
+                    state["niche"],
+                    run_id=run_id,
+                    sources=web,
+                    max_queries=budget["webQueries"],
+                    max_results_per_source=budget["webResults"],
+                    case_input=case_input,
+                )
+            )
+        if reddit_selected:
+            coros.append(
+                recursive_mine(
+                    state["niche"],
+                    run_id=run_id,
+                    max_depth=budget["redditDepth"],
+                    max_posts=budget["redditPosts"],
+                    case_input=case_input,
+                )
+            )
+        if coros:
+            results = list(await asyncio.gather(*coros))
+    if results:
+        if len(results) == 1:
+            # Single-lane runs keep that lane's stats verbatim.
+            pains, stats = results[0]
+        else:
+            combined = [pain for part in results for pain in part[0]]
+            pains = dedup_and_aggregate(combined)
+            stats = _merge_mine_stats(results, pains, run_id)
     else:
         pains = []
         stats = {

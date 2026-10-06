@@ -20,6 +20,7 @@ from .store.orm import ReportArtifact, utcnow
 from .store.repository import Database, RepositoryError
 from .tools.reddit import reddit_api_configured
 from .tools.scholarly import SOURCES as SCHOLARLY_SOURCES
+from .web_mine import WEB_SOURCE_SET
 
 log = get_logger(__name__)
 
@@ -166,7 +167,9 @@ class ResearchWorker:
                 if settings.ENVIRONMENT == "production":
                     selected = await self.database.revalidate_run_source_plan(run)
                     if any(
-                        source not in SCHOLARLY_SOURCE_SET and source != "reddit"
+                        source not in SCHOLARLY_SOURCE_SET
+                        and source not in WEB_SOURCE_SET
+                        and source != "reddit"
                         for source in selected
                     ):
                         raise RepositoryError(

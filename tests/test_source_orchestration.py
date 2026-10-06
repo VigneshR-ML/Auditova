@@ -116,7 +116,7 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
         source_plan=[
             {"source": "openalex", "status": "enabled"},
             {"source": "reddit", "status": "enabled"},
-            {"source": "github", "status": "under_review"},
+            {"source": "youtube", "status": "under_review"},
         ],
     )
 
@@ -134,7 +134,8 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
             return True
 
         async def revalidate_run_source_plan(self, claimed_run):
-            return ["openalex", "reddit"]
+            # GitHub is policy-approved with a live collector, so production keeps it.
+            return ["openalex", "reddit", "github"]
 
         async def transition_run(self, *args):
             return None
@@ -191,12 +192,47 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
     database = DatabaseStub()
 
     assert await ResearchWorker(database).process_once() is True  # type: ignore[arg-type]
-    assert captured_sources == ["openalex", "reddit"]
+    assert captured_sources == ["openalex", "reddit", "github"]
     assert database.published and database.published["sources"]["contacted"] == [
         "openalex",
         "reddit",
+        "github",
     ]
     assert database.failed is None
+
+
+@pytest.mark.asyncio
+async def test_web_sources_route_to_mine_web(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    async def fake_web(niche: str, run_id: str, sources: list[str], **kwargs: object):
+        captured.update({"niche": niche, "sources": sources, **kwargs})
+        return [], {
+            "data_mode": "web",
+            "sources_contacted": sources,
+            "queries_run": 4,
+            "total_results": 2,
+            "total_posts": 2,
+            "unique_pains": 0,
+            "run_id": run_id,
+            "source_note": "web evidence",
+        }
+
+    async def fake_gate(pains):
+        return []
+
+    monkeypatch.setattr(graph, "mine_web", fake_web)
+    monkeypatch.setattr(graph, "gate_classify_batch", fake_gate)
+
+    result = await graph._mine_node(
+        {"niche": "invoice follow-up", "run_id": "web-run", "sources": ["github", "cordis"]}
+    )
+
+    assert captured["sources"] == ["github", "cordis"]
+    assert captured["max_queries"] == 4
+    assert captured["max_results_per_source"] == 10
+    assert result["report"]["data_mode"] == "web"
+    assert result["report"]["sources_contacted"] == ["github", "cordis"]
 
 
 @pytest.mark.asyncio

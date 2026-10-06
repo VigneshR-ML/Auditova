@@ -256,11 +256,11 @@ class Database:
             ("arxiv", "approved", True, "public_api"),
             ("europe_pmc", "approved", True, "public_api"),
             ("crossref", "approved", True, "public_api"),
-            ("github", "review", False, "public_api"),
-            ("hacker_news", "review", False, "public_api"),
-            ("stack_exchange", "review", False, "public_api"),
-            ("cordis", "review", False, "registered_api"),
-            ("sec_edgar", "review", False, "public_api"),
+            ("github", "approved", True, "public_api"),
+            ("hacker_news", "approved", True, "public_api"),
+            ("stack_exchange", "approved", True, "public_api"),
+            ("cordis", "approved", True, "registered_api"),
+            ("sec_edgar", "approved", True, "public_api"),
             ("youtube", "review", False, "registered_api"),
             ("reddit", "contract_required", False, "contract"),
             ("product_hunt", "contract_required", False, "contract"),
@@ -294,6 +294,23 @@ class Database:
                             source_type="research",
                         )
                     )
+            # Promote rows seeded before the review completed so existing
+            # development databases converge on the approved policy (version 3).
+            for source in (
+                "github",
+                "hacker_news",
+                "stack_exchange",
+                "cordis",
+                "sec_edgar",
+            ):
+                row = await session.get(SourcePolicy, source)
+                if row is not None:
+                    row.commercial_status = "approved"
+                    row.production_enabled = True
+                    row.allowed_environments = ["development", "staging", "production"]
+                    row.policy_version = "3"
+                    row.reviewed_at = now
+                    row.review_due_at = now + timedelta(days=90)
 
     async def ensure_principal(
         self, user_id: str, email: str | None, display_name: str | None

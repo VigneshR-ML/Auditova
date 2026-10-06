@@ -45,7 +45,18 @@ async def test_default_sources_exclude_reddit_and_explicit_reddit_requires_capab
         database, ["reddit"], set(entitlement["capabilities"])
     )
 
-    assert [row["source"] for row in defaults] == ["openalex", "arxiv", "europe_pmc", "crossref"]
+    assert [row["source"] for row in defaults] == [
+        "openalex",
+        "arxiv",
+        "europe_pmc",
+        "crossref",
+        "hacker_news",
+        "stack_exchange",
+        "github",
+        "sec_edgar",
+        "cordis",
+    ]
+    assert {row["status"] for row in defaults} == {"enabled"}
     assert reddit == [
         {
             "source": "reddit",
