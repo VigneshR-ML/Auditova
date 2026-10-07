@@ -1,0 +1,97 @@
+# Render blueprint for the Auditova API fallback service.
+#
+# This is Track B of docs/HOSTING_PLAN.md: Render Free hosts the FastAPI backend
+# while GitHub Actions runs the research/export workers. Zero code changes:
+# the existing Dockerfile already listens on $PORT and exposes /health.
+#
+# Deploy once from the Render dashboard: New -> Blueprint -> select this repo.
+# Every `sync: false` variable below must be filled in the Render dashboard
+# (they are secrets or host-specific values and are intentionally NOT committed).
+# Region singapore is the closest Render region to India.
+
+services:
+  - type: web
+    name: auditova-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # --- Safe production defaults (committed) ---
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: JUDGE_MODEL
+        value: gpt-4o
+      - key: GATE_MODEL
+        value: gpt-4o-mini
+      - key: GATE_WORTH_THRESHOLD
+        value: "0.62"
+      - key: GATE_EVIDENCE_THRESHOLD
+        value: "0.45"
+      - key: MAX_TOTAL_POSTS
+        value: "500"
+      - key: MAX_DEPTH
+        value: "3"
+      - key: TOP_K_COURTROOM
+        value: "20"
+      - key: TOP_RESULTS
+        value: "10"
+      - key: REDDIT_TIME_FILTER
+        value: year
+      - key: REDDIT_REQUEST_DELAY_SECONDS
+        value: "2.5"
+      - key: METHODOLOGY_VERSION
+        value: "1.5"
+      - key: BILLING_ENABLED
+        value: "false"
+      - key: PADDLE_ENVIRONMENT
+        value: sandbox
+      - key: SUPABASE_STORAGE_BUCKET
+        value: auditova-private
+      # --- Host-specific values: fill in the Render dashboard ---
+      # APP_ORIGINS: the public web origin, e.g. https://auditova.example.com
+      - key: APP_ORIGINS
+        sync: false
+      # TRUSTED_HOSTS: comma-separated hosts, e.g. auditova-api.onrender.com
+      - key: TRUSTED_HOSTS
+        sync: false
+      # CORS_ORIGINS: same value as APP_ORIGINS
+      - key: CORS_ORIGINS
+        sync: false
+      # --- Secrets: fill in the Render dashboard, never commit ---
+      # DATABASE_URL: Supabase Session pooler connection string (asyncpg).
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: INTERNAL_DISPATCH_SECRET
+        sync: false
+      - key: FIELD_ENCRYPTION_KEY
+        sync: false
+      - key: ABUSE_HASH_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: REDDIT_CLIENT_ID
+        sync: false
+      - key: REDDIT_CLIENT_SECRET
+        sync: false
+      - key: REDDIT_USERNAME
+        sync: false
+      - key: REDDIT_PASSWORD
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

@@ -6,6 +6,9 @@ on:
     paths:
       - 'web/**'
       - '.github/workflows/deploy-web.yml'
+  # Manual re-deploy, e.g. after the AUDITOVA_API_URL secret changes when the
+  # backend moves between Render (fallback) and AWS (primary). See HOSTING_PLAN.
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -23,6 +26,11 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v5
+      - name: Configure backend API URL
+        working-directory: ${{ github.workspace }}
+        run: python3 scripts/configure-cloudflare-backend-url.py
+        env:
+          AUDITOVA_API_URL: ${{ secrets.AUDITOVA_API_URL }}
       - uses: actions/setup-node@v5
         with:
           node-version: '22'

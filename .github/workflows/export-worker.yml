@@ -1,0 +1,54 @@
+name: export-worker
+
+# Track B worker host (docs/HOSTING_PLAN.md): the bounded export pass runs on
+# GitHub Actions, triggered on demand only (no schedule -- there is no
+# recurring export product yet). The API fires workflow_dispatch when a user
+# requests an export; results land in Supabase Storage which the API polls.
+# See the dispatch contract in docs/HOSTING_PLAN.md.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export-worker
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install backend
+        run: python -m pip install -e .
+      - name: Run bounded export pass
+        run: auditova-export-worker
+        env:
+          ENVIRONMENT: production
+          LOG_LEVEL: INFO
+          METHODOLOGY_VERSION: "1.5"
+          WORKER_RELEASE: export-actions
+          WORKER_MAX_RUNTIME_SECONDS: "600"
+          WORKER_MAX_ITEMS_PER_EXECUTION: "25"
+          DATABASE_URL: ${{ secrets.AUDITOVA_DATABASE_URL }}
+          SUPABASE_URL: ${{ secrets.AUDITOVA_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.AUDITOVA_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.AUDITOVA_SUPABASE_SERVICE_ROLE_KEY }}
+          INTERNAL_DISPATCH_SECRET: ${{ secrets.AUDITOVA_INTERNAL_DISPATCH_SECRET }}
+          FIELD_ENCRYPTION_KEY: ${{ secrets.AUDITOVA_FIELD_ENCRYPTION_KEY }}
+          ABUSE_HASH_SECRET: ${{ secrets.AUDITOVA_ABUSE_HASH_SECRET }}
+          OPENAI_API_KEY: ${{ secrets.AUDITOVA_OPENAI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.AUDITOVA_TAVILY_API_KEY }}
+          REDDIT_CLIENT_ID: ${{ secrets.AUDITOVA_REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.AUDITOVA_REDDIT_CLIENT_SECRET }}
+          REDDIT_USERNAME: ${{ secrets.AUDITOVA_REDDIT_USERNAME }}
+          REDDIT_PASSWORD: ${{ secrets.AUDITOVA_REDDIT_PASSWORD }}
+          SENTRY_DSN: ${{ secrets.AUDITOVA_SENTRY_DSN }}

@@ -127,7 +127,7 @@ The research scheduler identity must be able to execute Cloud Run jobs. Deploy e
 ## Cloudflare Web Setup (Thursday)
 
 1. Install web dependencies with `npm --prefix web ci`.
-2. Set server-only `AUDITOVA_API_URL` to the Cloud Run API HTTPS URL. The browser never calls Cloud Run directly; Next.js route handlers proxy authenticated requests server-side.
+2. Set the `AUDITOVA_API_URL` GitHub secret to the current backend HTTPS URL (see `docs/HOSTING_PLAN.md` for which backend is live). CI injects it into the worker at deploy time. The browser never calls the backend directly; Next.js route handlers proxy authenticated requests server-side.
 3. Set public build variables:
    ```text
    NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
@@ -143,7 +143,7 @@ The research scheduler identity must be able to execute Cloud Run jobs. Deploy e
    npm --prefix web run deploy:cloudflare
    ```
 
-`NEXT_PUBLIC_*` values are intentionally public and must be present during the build. `AUDITOVA_API_URL` is server-only. The Cloud Run API URL remains necessary for Paddle webhooks and operator health checks.
+`NEXT_PUBLIC_*` values are intentionally public and must be present during the build. `AUDITOVA_API_URL` is server-only and comes from the GitHub secret of the same name. The backend HTTPS URL remains necessary for Paddle webhooks and operator health checks; backend hosting (AWS primary, Render fallback) is tracked in `docs/HOSTING_PLAN.md`.
 
 ## Observability Setup (Thursday)
 
