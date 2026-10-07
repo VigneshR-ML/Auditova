@@ -15,7 +15,8 @@ const securityHeaders = [
     value:
       "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; " +
       `img-src 'self' data: https:; object-src 'none'; script-src ${scriptSource}; ` +
-      "style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co;",
+      "style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co " +
+      "https://*.posthog.com https://*.sentry.io;",
   },
   ...(process.env.ENVIRONMENT === "production"
     ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]

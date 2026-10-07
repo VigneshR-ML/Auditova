@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     CLUSTER_MAX_PER_RUN: int = 50
     OBSERVABILITY_ENABLED: bool = True
     OBSERVABILITY_MAX_SPANS: int = 500
+    SENTRY_DSN: str = ""
     AUDIT_CHAIN_PERSIST: bool = True
     ENABLE_DEMO_RESEARCH: bool = False
     REDDIT_CLIENT_ID: str = ""

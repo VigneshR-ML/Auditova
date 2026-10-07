@@ -18,6 +18,7 @@ from .source_capabilities import required_capability_for_source
 from .storage import StorageError, SupabaseStorage
 from .store.orm import ReportArtifact, utcnow
 from .store.repository import Database, RepositoryError
+from .telemetry import capture_exception, init_sentry
 from .tools.reddit import reddit_api_configured
 from .tools.scholarly import SOURCES as SCHOLARLY_SOURCES
 from .web_mine import WEB_SOURCE_SET
@@ -514,17 +515,32 @@ async def main(mode: str = "all") -> None:
         await database.dispose()
 
 
-if __name__ == "__main__":
-    asyncio.run(main())
-
-
 def run() -> None:
-    asyncio.run(main())
+    init_sentry("worker")
+    try:
+        asyncio.run(main())
+    except Exception as exc:
+        capture_exception(exc)
+        raise
 
 
 def run_research_job() -> None:
-    asyncio.run(run_bounded("research"))
+    init_sentry("research-worker")
+    try:
+        asyncio.run(run_bounded("research"))
+    except Exception as exc:
+        capture_exception(exc)
+        raise
 
 
 def run_export_job() -> None:
-    asyncio.run(run_bounded("export"))
+    init_sentry("export-worker")
+    try:
+        asyncio.run(run_bounded("export"))
+    except Exception as exc:
+        capture_exception(exc)
+        raise
+
+
+if __name__ == "__main__":
+    run()

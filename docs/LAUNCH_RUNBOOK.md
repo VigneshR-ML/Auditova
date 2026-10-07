@@ -145,6 +145,12 @@ The research scheduler identity must be able to execute Cloud Run jobs. Deploy e
 
 `NEXT_PUBLIC_*` values are intentionally public and must be present during the build. `AUDITOVA_API_URL` is server-only. The Cloud Run API URL remains necessary for Paddle webhooks and operator health checks.
 
+## Observability Setup (Thursday)
+
+1. PostHog (product analytics): create a free project, then set the GitHub Actions secret `NEXT_PUBLIC_POSTHOG_KEY` to its project API key. `NEXT_PUBLIC_POSTHOG_HOST` defaults to `https://us.i.posthog.com`.
+2. Sentry (error tracking): create one JavaScript/Next.js project for web and one Python project for the backend, then set `NEXT_PUBLIC_SENTRY_DSN` in GitHub secrets and replace the empty `SENTRY_DSN` values in `deploy/cloud-run/*.yaml`.
+3. Both integrations stay inert while their key or DSN is empty, so deploy order does not depend on them.
+
 ## Domain And DNS Setup (Friday)
 
 1. Use `app.<domain>` for Cloudflare web. Keep the apex domain unchanged unless it is intentionally redirected to `app`.

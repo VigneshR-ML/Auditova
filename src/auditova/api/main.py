@@ -38,6 +38,7 @@ from ..source_capabilities import DEFAULT_SOURCES, required_capability_for_sourc
 from ..storage import StorageError, SupabaseStorage
 from ..store.orm import SourcePolicy
 from ..store.repository import CaseCursor, Database, RepositoryError
+from ..telemetry import capture_exception, init_sentry
 from ..validation_design import draft_campaign_content
 from .contracts import (
     BillingCheckoutInput,
@@ -57,6 +58,7 @@ from .contracts import (
 )
 
 log = get_logger(__name__)
+init_sentry("api")
 _IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
 _CASE_CURSOR_PREFIX = "v1."
 
@@ -327,6 +329,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 @app.exception_handler(Exception)
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    capture_exception(exc)
     log.exception("unhandled_api_error", request_id=request_id(request), error=str(exc))
     return JSONResponse(
         status_code=500,

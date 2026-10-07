@@ -89,6 +89,8 @@ spec:
                   value: <RELEASE_ID>
                 - name: ENABLE_DEMO_RESEARCH
                   value: "false"
+                - name: SENTRY_DSN
+                  value: ""
               resources:
                 limits:
                   cpu: "1"

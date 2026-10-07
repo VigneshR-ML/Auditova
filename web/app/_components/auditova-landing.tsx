@@ -13,6 +13,7 @@ import {
   Target,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { Button, DotMatrix, Mark, VerdictBadge } from "./auditova-ui";
 import { Plan, SectionHeading } from "./auditova-public";
 import {
@@ -215,6 +216,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
       setWaitlistMessage(
         "You are on the waitlist. We will contact you as beta access expands.",
       );
+      trackEvent("waitlist_signup", { source: "landing" });
     } catch (error) {
       setWaitlistState("error");
       setWaitlistMessage(
