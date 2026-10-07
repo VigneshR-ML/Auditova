@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from datetime import UTC, datetime
 
 from . import llm
 from .config import settings
@@ -133,6 +134,7 @@ def _local_extract(post: RawPost, niche: str, run_id: str) -> PainCandidate:
     sols = re.findall(
         r"(?:alternative to|tried|using|switched from)\s+([A-Z][A-Za-z0-9 .]{2,25})", text
     )[:5]
+    collected = evidence_date(post.created_utc)
     return PainCandidate(
         title=post.title[:220] or post.body[:220],
         description=(
@@ -161,6 +163,9 @@ def _local_extract(post: RawPost, niche: str, run_id: str) -> PainCandidate:
         signal_strength=round(_signal_strength(text, wtp), 3),
         evidence_urls=[post.url] if post.url else [],
         run_id=run_id,
+        voice_of_customer=extract_voice_phrases(post.title, post.body, post.comments[:3]),
+        switching_friction=extract_switching_friction(text),
+        evidence_dates={post.url: collected} if collected and post.url else {},
     )
 
 
@@ -169,7 +174,8 @@ async def _llm_extract_batch(posts: list[RawPost], niche: str) -> list[dict]:
         "Extract at most one concrete startup pain from each Reddit post. Do not invent claims. "
         'Return JSON {"pains": [{"source_index":0,"title":"","description":"",'
         '"emotion":"","willingness_to_pay_signal":"","current_solutions_mentioned":[],'
-        '"solution_approaches_inferred":[]}]}. Preserve the POST index in source_index.'
+        '"solution_approaches_inferred":[],"switching_friction":[]}]}. '
+        "Preserve the POST index in source_index."
     )
     bundle = "\n\n".join(
         f"POST {i}: [{p.subreddit}] {p.title}\n{p.body[:500]}\nComments: {' | '.join(p.comments[:3])}"
@@ -187,6 +193,81 @@ async def _llm_extract_batch(posts: list[RawPost], niche: str) -> list[dict]:
 def _matches_excluded_term(text: str, excluded_terms: list[str]) -> bool:
     normalized = text.lower()
     return any(term.lower() in normalized for term in excluded_terms if term.strip())
+
+
+VOICE_QUOTE_RE = re.compile(r'"([^"]{8,140})"')
+VOICE_FIRST_PERSON_RE = re.compile(
+    r"\b(i|we)\s+(hate|waste|spend|struggle|manually|still|can't|cannot|wish|pay|lose|lost|"
+    r"miss|forget|dread|avoid|tried|use|rely)\b[^.!?\n]{0,120}",
+    re.IGNORECASE,
+)
+FRICTION_RE = re.compile(
+    r"\b(switch(?:ed|ing)?|stuck with|locked?-?in|migrat\w+|can't leave|cannot leave|"
+    r"vendor|renewal|learning curve|data export|onboarding)\b",
+    re.IGNORECASE,
+)
+
+
+def _sentences(text: str) -> list[str]:
+    return [part.strip() for part in re.split(r"(?<=[.!?\n])\s+", text or "") if part.strip()]
+
+
+def extract_voice_phrases(
+    title: str, body: str, comments: list[str] | tuple[str, ...] = (), limit: int = 5
+) -> list[str]:
+    """Customer language in their own words: quoted spans plus first-person pain lines."""
+    phrases: list[str] = []
+    corpus = " ".join([title or "", body or "", *list(comments)[:3]])
+    for quote in VOICE_QUOTE_RE.finditer(corpus):
+        phrase = " ".join(quote.group(1).split())
+        if phrase not in phrases:
+            phrases.append(phrase)
+    for sentence in _sentences(corpus):
+        if len(phrases) >= limit:
+            break
+        if len(sentence) > 160:
+            continue
+        match = VOICE_FIRST_PERSON_RE.search(sentence)
+        if match and sentence not in phrases:
+            phrases.append(" ".join(sentence.split()))
+    return phrases[:limit]
+
+
+def extract_switching_friction(text: str, limit: int = 5) -> list[str]:
+    """Sentences that name switching costs, lock-in, or migration pain."""
+    friction: list[str] = []
+    for sentence in _sentences(text):
+        if len(friction) >= limit:
+            break
+        if len(sentence) > 220:
+            continue
+        if FRICTION_RE.search(sentence) and sentence not in friction:
+            friction.append(" ".join(sentence.split()))
+    return friction
+
+
+def evidence_date(value: object) -> str | None:
+    """Normalize a provider date (ISO string, epoch, or date prefix) to ISO, else None."""
+    if isinstance(value, datetime):
+        moment = value if value.tzinfo else value.replace(tzinfo=UTC)
+        return moment.isoformat()
+    if isinstance(value, (int, float)) and value > 0:
+        try:
+            return datetime.fromtimestamp(float(value), tz=UTC).isoformat()
+        except (OSError, OverflowError, ValueError):
+            return None
+    if isinstance(value, str) and value.strip():
+        text = value.strip()
+        if re.fullmatch(r"\d{9,12}", text):
+            return evidence_date(int(text))
+        try:
+            parsed = datetime.fromisoformat(text[:10] if len(text) == 10 else text)
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        return parsed.isoformat()
+    return None
 
 
 async def normalize_posts(
@@ -230,6 +311,12 @@ async def normalize_posts(
                             e.get("solution_approaches_inferred", [])
                             or base.solution_approaches_inferred
                         )[:8]
+                        if isinstance(e.get("switching_friction"), list):
+                            base.switching_friction = [
+                                str(item)[:220]
+                                for item in e["switching_friction"]
+                                if str(item).strip()
+                            ][:5]
                 return [
                     pain
                     for pain in out

@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import re
 
+from .decision import assess_demand
 from .models import PainCandidate
 
 TOKEN_ALIASES = {
@@ -122,6 +123,14 @@ def dedup_and_aggregate(pains: list[PainCandidate], threshold: float = 0.55) -> 
             for solution in p.current_solutions_mentioned:
                 if solution not in best.current_solutions_mentioned:
                     best.current_solutions_mentioned.append(solution)
+            for phrase in p.voice_of_customer:
+                if phrase not in best.voice_of_customer and len(best.voice_of_customer) < 8:
+                    best.voice_of_customer.append(phrase)
+            for friction in p.switching_friction:
+                if friction not in best.switching_friction and len(best.switching_friction) < 5:
+                    best.switching_friction.append(friction)
+            for url, collected in p.evidence_dates.items():
+                best.evidence_dates.setdefault(url, collected)
             am = dict(best.affected_signals)
             for k, v in p.affected_signals.items():
                 increment = round(v * contribution) if isinstance(v, int) else 1
@@ -131,6 +140,7 @@ def dedup_and_aggregate(pains: list[PainCandidate], threshold: float = 0.55) -> 
             clusters.append(p)
     for c in clusters:
         c.velocity_per_week = round(c.post_count * 1.0, 2)
+        c.demand_level, c.independent_sources = assess_demand(c)
     clusters.sort(
         key=lambda x: x.upvotes * 0.6 + x.num_comments * 2 + x.post_count * 20, reverse=True
     )

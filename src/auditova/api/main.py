@@ -38,6 +38,7 @@ from ..source_capabilities import DEFAULT_SOURCES, required_capability_for_sourc
 from ..storage import StorageError, SupabaseStorage
 from ..store.orm import SourcePolicy
 from ..store.repository import CaseCursor, Database, RepositoryError
+from ..validation_design import draft_campaign_content
 from .contracts import (
     BillingCheckoutInput,
     CampaignCreateInput,
@@ -841,6 +842,35 @@ async def publish_campaign(
 ) -> dict[str, Any]:
     campaign = await database.publish_campaign(principal.user_id, campaign_id)
     return {"data": database.campaign_projection(campaign), "requestId": request_id(request)}
+
+
+@app.post("/v1/validation-campaigns/{campaign_id}/close")
+async def close_campaign_endpoint(
+    campaign_id: str,
+    request: Request,
+    database: Database = Depends(database_for),
+    principal: Principal = Depends(principal_for),
+) -> dict[str, Any]:
+    campaign = await database.close_campaign(principal.user_id, campaign_id)
+    return {"data": database.campaign_projection(campaign), "requestId": request_id(request)}
+
+
+@app.get("/v1/reports/{report_id}/validation-draft")
+async def validation_draft(
+    report_id: str,
+    request: Request,
+    pain_id: str = "",
+    database: Database = Depends(database_for),
+    principal: Principal = Depends(principal_for),
+) -> dict[str, Any]:
+    if not pain_id:
+        raise HTTPException(status_code=422, detail="pain_id is required.")
+    projection = await database.get_report(principal.user_id, report_id)
+    try:
+        content = draft_campaign_content(projection.get("report") or {}, pain_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"data": {"content": content, "reportId": report_id}, "requestId": request_id(request)}
 
 
 @app.get("/v1/public/validation/{slug}")

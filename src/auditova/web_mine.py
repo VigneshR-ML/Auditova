@@ -13,7 +13,14 @@ from .config import settings
 from .dedup import dedup_and_aggregate
 from .logging_utils import get_logger
 from .models import PainCandidate
-from .normalize import WTP_EXPLICIT, WTP_IMPLICIT, _relevance_score, _signal_strength
+from .normalize import (
+    WTP_EXPLICIT,
+    WTP_IMPLICIT,
+    _relevance_score,
+    _signal_strength,
+    extract_switching_friction,
+    extract_voice_phrases,
+)
 from .scout import _compact_niche, generate_seed_queries
 from .sources import (
     DEFAULT_CATALOG,
@@ -79,6 +86,7 @@ def web_item_to_pain(item: RawItem, niche: str, run_id: str, query: str) -> Pain
     num_comments = _meta_int(meta, "num_comments", "answer_count")
     author = (item.attribution.author or "").strip()
     description = (item.text[:600] or title)[:900]
+    collected = item.published_at.isoformat() if item.published_at else None
     return PainCandidate(
         pain_id=str(uuid4()),
         title=title[:220],
@@ -101,6 +109,9 @@ def web_item_to_pain(item: RawItem, niche: str, run_id: str, query: str) -> Pain
         signal_strength=round(_signal_strength(text, wtp), 3),
         evidence_urls=[url],
         run_id=run_id,
+        voice_of_customer=extract_voice_phrases(title, item.text),
+        switching_friction=extract_switching_friction(text),
+        evidence_dates={url: collected} if collected else {},
     )
 
 

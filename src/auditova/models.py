@@ -45,6 +45,12 @@ class PainCandidate(BaseModel):
     signal_strength: float = 0.0
     evidence_urls: list[str] = Field(default_factory=list)
     run_id: str = ""
+    # Competitor-USP integrations (all defaulted so stored reports stay valid).
+    demand_level: str = "unproven"  # validated | promising | unproven
+    independent_sources: int = 0
+    voice_of_customer: list[str] = Field(default_factory=list)
+    switching_friction: list[str] = Field(default_factory=list)
+    evidence_dates: dict[str, str] = Field(default_factory=dict)  # url -> ISO date
 
 
 class GateVerdict(BaseModel):
@@ -85,6 +91,19 @@ class DebateArg(BaseModel):
     score_1_10: float = 5.0
 
 
+class ValidationDesign(BaseModel):
+    """Test-ready validation plan derived from a ranked pain (Maze/Great Question USP)."""
+
+    hypothesis: str = ""
+    riskiest_unknown: str = ""
+    audience: str = ""
+    method: str = ""
+    success_threshold: str = ""
+    response_window_days: int = 14
+    target_count: int = 3
+    derived_from_pain_id: str = ""
+
+
 class RankedPain(BaseModel):
     rank: int
     pain: PainCandidate
@@ -97,6 +116,10 @@ class RankedPain(BaseModel):
     mvp_idea: str = ""
     icp: str = ""
     why_now: str = ""
+    decision: str = ""  # Build | Test | Watch | Pass
+    overturn_conditions: list[str] = Field(default_factory=list)
+    validation: ValidationDesign | None = None
+    why_you: str = ""
 
 
 class FinalReport(BaseModel):

@@ -36,7 +36,43 @@ def _scope_context(scope: dict[str, Any] | None) -> str:
         ("Language", scope.get("language")),
         ("Constraints", ", ".join(scope.get("constraints", []))),
     )
-    return "\n".join(f"{label}: {value}" for label, value in fields if value)
+    lines = [f"{label}: {value}" for label, value in fields if value]
+    signals_line = _validation_signals_line(scope.get("validationSignals"))
+    if signals_line:
+        lines.append(signals_line)
+    return "\n".join(lines)
+
+
+def _validation_signals_line(signals: Any) -> str:
+    """Summarize closed-campaign responses so refresh queries adapt to learning."""
+    if not isinstance(signals, list) or not signals:
+        return ""
+    total = 0
+    campaigns = 0
+    options: dict[str, int] = {}
+    for entry in signals:
+        if not isinstance(entry, dict):
+            continue
+        summary = entry.get("summary")
+        if not isinstance(summary, dict):
+            continue
+        campaigns += 1
+        try:
+            total += int(summary.get("responseCount", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        counts = summary.get("optionCounts")
+        if isinstance(counts, dict):
+            for option, count in counts.items():
+                try:
+                    options[str(option)] = options.get(str(option), 0) + int(count or 0)
+                except (TypeError, ValueError):
+                    continue
+    if not total:
+        return ""
+    top = max(options, key=lambda key: options[key]) if options else ""
+    detail = f"; strongest option '{top}' ({options[top]}/{total})" if top else ""
+    return f"Validation signals: {total} responses across {campaigns} campaigns{detail}."
 
 
 async def generate_seed_queries(

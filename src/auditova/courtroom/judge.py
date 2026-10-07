@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from .. import llm
 from ..config import settings
+from ..decision import decide
 from ..models import DebateArg, EvidencePack, GateVerdict, PainCandidate, RankedPain
+from ..validation_design import design_validation
 
 
 def _evidence_quality(pain: PainCandidate, evidence: EvidencePack) -> float:
@@ -26,7 +28,7 @@ async def judge_one(
     con: DebateArg,
     evidence: EvidencePack,
 ) -> RankedPain:
-    sys = 'You are the SUPREME JUDGE. Weigh prosecutor vs defense + worth-gate + evidence. Score every breakdown field from 0 to 10. Return JSON {"breakdown":{"pain_intensity":0,"frequency":0,"wtp":0,"low_competition":0,"feasibility":0,"evergreen":0},"mvp_idea":"","icp":"","why_now":""}.'
+    sys = 'You are the SUPREME JUDGE. Weigh prosecutor vs defense + worth-gate + evidence. Score every breakdown field from 0 to 10. Return JSON {"breakdown":{"pain_intensity":0,"frequency":0,"wtp":0,"low_competition":0,"feasibility":0,"evergreen":0},"mvp_idea":"","icp":"","why_now":"","why_you":""}. why_you names the missing reason a buyer would pick a new solution over named incumbents.'
     user = (
         f"Pain: {pain.title} | {pain.description}\n"
         f"Meta: upvotes={pain.upvotes} comments={pain.num_comments} posts={pain.post_count} authors={pain.unique_authors} WTP={pain.willingness_to_pay_signal}\n"
@@ -74,6 +76,19 @@ async def judge_one(
         f"The issue appears across {pain.post_count} unique source"
         f"{'s' if pain.post_count != 1 else ''} with {pain.willingness_to_pay_signal} payment intent."
     )
+    incumbents = ", ".join(pain.current_solutions_mentioned[:3]) or "manual workarounds"
+    friction = "; ".join(pain.switching_friction[:2])
+    approach = (
+        pain.solution_approaches_inferred[0]
+        if pain.solution_approaches_inferred
+        else "a purpose-built workflow"
+    )
+    default_why_you = (
+        f"Win with {approach} where {incumbents} force users through {friction}."
+        if friction
+        else f"Win with {approach} where {incumbents} leave the core job unsolved."
+    )
+    decision, overturn = decide(pain, gate, score)
     return RankedPain(
         rank=0,
         pain=pain,
@@ -86,6 +101,10 @@ async def judge_one(
         mvp_idea=str(data.get("mvp_idea") or default_mvp),
         icp=str(data.get("icp") or default_icp),
         why_now=str(data.get("why_now") or default_why_now),
+        decision=decision,
+        overturn_conditions=overturn,
+        validation=design_validation(pain, gate),
+        why_you=str(data.get("why_you") or default_why_you),
     )
 
 

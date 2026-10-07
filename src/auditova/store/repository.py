@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from ..config import settings
+from ..learning import diff_verdicts, summarize_campaign_signals
 from ..source_capabilities import required_capability_for_source
 from ..source_query_cache import (
     CachedSourceQuery,
@@ -1146,6 +1147,18 @@ class Database:
             case = await session.get(Case, run.case_id, with_for_update=True)
             if not case:
                 raise RepositoryError("CASE_NOT_FOUND", "The case no longer exists.")
+            # Learning loop: every refreshed report shows exactly what moved
+            # versus the previous report on this case.
+            previous_report: dict[str, Any] | None = None
+            if case.latest_report_id:
+                previous = await session.get(ReportArtifact, case.latest_report_id)
+                if previous and isinstance(previous.report, dict):
+                    previous_report = previous.report
+            stats = report.get("stats")
+            if not isinstance(stats, dict):
+                stats = {}
+                report["stats"] = stats
+            stats["verdictChanges"] = diff_verdicts(previous_report, report)
             version = (
                 await session.scalar(
                     select(func.max(ReportArtifact.version)).where(
@@ -1600,6 +1613,7 @@ class Database:
                 campaign.share_status = "revoked"
                 campaign.revoked_at = now
             campaign.updated_at = now
+            await self._attach_campaign_signals(session, campaign, closed_at=now)
             await self._append_audit(
                 session,
                 event_type="campaign.closed",
@@ -1608,6 +1622,45 @@ class Database:
                 payload={"closed_at": now.isoformat()},
             )
             return campaign
+
+    async def _attach_campaign_signals(
+        self, session: AsyncSession, campaign: ValidationCampaign, *, closed_at: datetime
+    ) -> None:
+        """Fold a closed campaign's responses back into its case (learning loop).
+
+        Stored inside case_input so refreshes automatically pick the signals up
+        in scout scope and cache compatibility — no schema change required.
+        """
+        responses = list(
+            (
+                await session.scalars(
+                    select(ValidationResponse).where(ValidationResponse.campaign_id == campaign.id)
+                )
+            ).all()
+        )
+        summary = summarize_campaign_signals(
+            [
+                {
+                    "response_value": row.response_value,
+                    "feedback": row.feedback,
+                    "contact_consent": row.contact_consent,
+                }
+                for row in responses
+            ]
+        )
+        case = await session.get(Case, campaign.case_id)
+        if not case:
+            return
+        existing = list((case.case_input or {}).get("validationSignals") or [])
+        entry = {
+            "campaignId": campaign.id,
+            "closedAt": closed_at.isoformat(),
+            "summary": summary,
+        }
+        existing = [item for item in existing if item.get("campaignId") != campaign.id]
+        existing.append(entry)
+        case.case_input = {**(case.case_input or {}), "validationSignals": existing[-20:]}
+        case.updated_at = utcnow()
 
     async def archive_campaign(self, owner_id: str, campaign_id: str) -> ValidationCampaign:
         """Archive a campaign. Archiving is terminal, as it already was for reports."""
@@ -1667,6 +1720,7 @@ class Database:
                     campaign.share_status = "revoked"
                     campaign.revoked_at = moment
                 campaign.updated_at = moment
+                await self._attach_campaign_signals(session, campaign, closed_at=moment)
                 expired.append(campaign.id)
                 await self._append_audit(
                     session,
@@ -2840,7 +2894,7 @@ class Database:
                 return []
             return sorted({normalize_text(item) for item in value if normalize_text(item)})
 
-        return {
+        normalized = {
             "title": normalize_text(payload["title"]),
             "thesis": normalize_text(payload["thesis"]),
             "customerHint": normalize_text(payload.get("customerHint")),
@@ -2849,6 +2903,21 @@ class Database:
             "constraints": normalize_list(payload.get("constraints")),
             "excludedTerms": normalize_list(payload.get("excludedTerms")),
         }
+        signals = payload.get("validationSignals")
+        if isinstance(signals, list) and signals:
+            parts = []
+            for entry in signals:
+                if not isinstance(entry, dict):
+                    continue
+                summary = entry.get("summary")
+                summary = summary if isinstance(summary, dict) else {}
+                parts.append(
+                    f"{summary.get('responseCount', 0)} responses, "
+                    f"top option {summary.get('topOption', '')}"
+                )
+            if parts:
+                normalized["validationSignals"] = normalize_text(" | ".join(parts))
+        return normalized
 
     def compatibility_key(
         self, payload: dict[str, Any], source_plan: list[dict[str, Any]] | None = None

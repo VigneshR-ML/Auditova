@@ -9,7 +9,15 @@ from .config import settings
 from .dedup import dedup_and_aggregate
 from .logging_utils import get_logger
 from .models import PainCandidate, RawPost
-from .normalize import WTP_EXPLICIT, WTP_IMPLICIT, _relevance_score, _signal_strength
+from .normalize import (
+    WTP_EXPLICIT,
+    WTP_IMPLICIT,
+    _relevance_score,
+    _signal_strength,
+    evidence_date,
+    extract_switching_friction,
+    extract_voice_phrases,
+)
 from .scout import generate_seed_queries
 from .source_query_cache import (
     CachedSourceQuery,
@@ -170,6 +178,7 @@ def result_to_pain(
     open_access_url = result.get("open_access_url") or ""
     if open_access_url and open_access_url != url:
         evidence_urls.append(open_access_url)
+    collected = evidence_date(result.get("published_date") or "")
     return PainCandidate(
         pain_id=str(uuid4()),
         title=title[:220],
@@ -192,6 +201,9 @@ def result_to_pain(
         signal_strength=round(_signal_strength(text, wtp), 3),
         evidence_urls=evidence_urls,
         run_id=run_id,
+        voice_of_customer=extract_voice_phrases(title, abstract),
+        switching_friction=extract_switching_friction(text),
+        evidence_dates={url: collected} if collected else {},
     )
 
 
