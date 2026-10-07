@@ -98,11 +98,10 @@ works on the 3-hour sweep alone (degraded: research starts late).
 
 `AUDITOVA_API_URL` is server-only and read by the Next.js proxy routes. CI
 injects it into `web/wrangler.jsonc` at deploy time from the GitHub secret
-(`scripts/configure-cloudflare-backend-url.py`, fails loudly when missing --
-production web must never ship with a dead backend proxy). Moving between
-Render and AWS = set the secret to the new HTTPS URL and re-run the
-`deploy-web` workflow manually. The committed `wrangler.jsonc` never contains
-a real URL.
+(`scripts/configure-cloudflare-backend-url.py`; warns when unset so landing
+deploys are never blocked, fails on malformed values). Moving between Render
+and AWS = set the secret to the new HTTPS URL and re-run the `deploy-web`
+workflow manually. The committed `wrangler.jsonc` never contains a real URL.
 
 ## Secret inventory
 

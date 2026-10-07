@@ -29,12 +29,16 @@ def _strip_full_line_comments(text: str) -> str:
 def main() -> int:
     url = os.environ.get(VAR_NAME, "").strip().rstrip("/")
     if not url:
+        # No backend wired yet (normal before the first backend deploy): warn
+        # visibly but let the landing page ship. The /api/* proxy routes answer
+        # 503 until the secret is set -- see docs/HOSTING_PLAN.md.
         print(
-            f"error: {VAR_NAME} is not set. Set the GitHub secret to the public "
-            "backend URL (Render service URL, later the AWS API URL) and re-run.",
+            f"::warning:: {VAR_NAME} is not set. Set the GitHub secret to the "
+            "public backend URL (Render service URL, later the AWS API URL) "
+            "and re-run this workflow to wire up the backend proxy.",
             file=sys.stderr,
         )
-        return 1
+        return 0
     if not url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
         print(
             f"error: {VAR_NAME} must use HTTPS outside localhost, got: {url}",
