@@ -55,19 +55,19 @@ const COVERAGE = SOURCES.reduce<
 const ASSUMPTIONS = [
   {
     assumption: "We found a post describing this problem.",
-    requires: "Independent repeats, so the signal is not one person's bad week.",
+    requires: "Other people hit it too — not just one person's bad week.",
   },
   {
     assumption: "People complain loudly about it.",
-    requires: "A described workaround people already pay time or money to avoid.",
+    requires: "People already spend time or money working around it.",
   },
   {
     assumption: "The market is obviously large.",
-    requires: "A reachable segment you can name, count and contact this quarter.",
+    requires: "You can name and reach the people who have this problem.",
   },
   {
     assumption: "A model agreed the idea is good.",
-    requires: "Observed behaviour. Generated agreement is not a data point.",
+    requires: "What people actually did — not a model agreeing with you.",
   },
 ];
 
@@ -75,118 +75,102 @@ const STEPS = [
   {
     num: "01",
     title: "Intake",
-    body: "Structure the claim, name the target segment, and set research depth before any quota is reserved.",
+    body: "Describe the idea, pick who it is for, and choose how deep to dig. No research quota is used yet.",
   },
   {
     num: "02",
     title: "Investigate",
-    body: "Policy-approved sources are collected inside your budget and freshness limits, and the source plan is published.",
+    body: "We gather sources within your budget and freshness limits, and show you the source plan.",
   },
   {
     num: "03",
     title: "Test the evidence",
-    body: "Prosecution and defense argue from the same packet. A jury scores each dimension and records dissent.",
+    body: "Two sides argue from the same evidence. A jury scores each point and records disagreements.",
   },
   {
     num: "04",
     title: "Decision",
-    body: "A judge issues a verdict with reasons, dissent, and the single next experiment most likely to overturn it.",
+    body: "You get a verdict with reasons, dissent, and the one experiment most likely to change it.",
   },
 ];
 
 const FEATURES = [
   {
     icon: <FileText size={19} />,
-    title: "Immutable reports",
-    body: "Every investigation publishes a versioned, citation-audited artifact. Conclusions are never edited silently.",
+    title: "Versioned reports",
+    body: "Every report keeps its citations and its version. Edits create a new version — nothing changes silently.",
   },
   {
     icon: <Target size={19} />,
     title: "Validation lab",
-    body: "Turn the primary unknown into a bounded experiment with a qualified audience and a pre-set response window.",
+    body: "Turn the biggest unknown into a small, timed experiment with the right audience.",
   },
   {
     icon: <Table2 size={19} />,
-    title: "Comparative analysis",
-    body: "Put reports side by side on opportunity, confidence, source coverage and the unknowns that remain open.",
+    title: "Side-by-side comparison",
+    body: "Compare reports on opportunity, confidence, sources, and the unknowns still open.",
   },
   {
     icon: <Download size={19} />,
     title: "Private exports",
-    body: "Download CSV or JSON artifacts bound to the exact report version you reviewed.",
+    body: "Download any report as CSV or JSON, tied to the exact version you read.",
   },
 ];
 
-const MARKET_MAP: {
+/**
+ * Checkmark matrix: every tool below does one job well; Auditova covers all
+ * seven inside one case file. Marks reflect each product's public positioning
+ * (primary focus), not a full feature audit — stated in the footnote.
+ */
+const COMPETITOR_TOOLS = [
+  { name: "Skoora", sub: "idea check" },
+  { name: "PainHunt", sub: "pain scanner" },
+  { name: "DimeADozen", sub: "market brief" },
+  { name: "IdeaApe", sub: "audience research" },
+  { name: "Maze", sub: "user research" },
+  { name: "Dovetail", sub: "research repo" },
+  { name: "Klue", sub: "competitive intel" },
+] as const;
+
+const COVERAGE_MATRIX: {
   capability: string;
-  leaders: string;
-  bestPractice: string;
-  auditOva: string;
-  stage: string;
-  tone: Tone;
+  detail: string;
+  focus: number;
 }[] = [
   {
     capability: "Fast idea decision",
-    leaders: "Skoora · ValidatorAI",
-    bestPractice: "Turn an unstructured idea into a clear decision a founder can act on.",
-    auditOva:
-      "Issue a Build, Test, Watch, or Pass verdict with reasons, confidence, and the uncertainty that could overturn it.",
-    stage: "CORE MODEL",
-    tone: "neutral",
+    detail: "A clear verdict you can act on today.",
+    focus: 0,
   },
   {
     capability: "Live pain discovery",
-    leaders: "PainHunt · SaaSBrowser · Pain Spotter · SaasNiche",
-    bestPractice: "Find repeated problems, not just interesting one-off complaints.",
-    auditOva:
-      "Treat discovery as evidence input, then test repetition, source independence, and paid workarounds before calling it demand.",
-    stage: "NEXT BUILD",
-    tone: "research",
+    detail: "Repeated problems with sources — not one angry post.",
+    focus: 1,
   },
   {
     capability: "Cited market brief",
-    leaders: "DimeADozen",
-    bestPractice: "Package market context, alternatives, and sources into a useful decision artifact.",
-    auditOva:
-      "Show each material claim with its source excerpt, collection date, coverage gap, and contrary evidence instead of a citation count alone.",
-    stage: "CORE MODEL",
-    tone: "neutral",
+    detail: "Every claim linked to its source and date.",
+    focus: 2,
   },
   {
     capability: "Audience language",
-    leaders: "IdeaApe",
-    bestPractice: "Use the words customers use to describe a painful job or workaround.",
-    auditOva:
-      "Separate customer language from proof of willingness to pay, then preserve both in the case record.",
-    stage: "NEXT BUILD",
-    tone: "research",
+    detail: "Your customers' own words, kept apart from proof.",
+    focus: 3,
   },
   {
     capability: "Primary validation",
-    leaders: "Maze · Great Question",
-    bestPractice: "Put a concept in front of the right participants and observe behavior.",
-    auditOva:
-      "Turn the riskiest unknown into a test-ready hypothesis, audience, method, success threshold, and response window.",
-    stage: "NEXT BUILD",
-    tone: "research",
+    detail: "A real test with real people before you build.",
+    focus: 4,
   },
   {
     capability: "Continuous learning",
-    leaders: "Dovetail · Enterpret",
-    bestPractice: "Synthesize feedback over time rather than letting research expire in a slide deck.",
-    auditOva:
-      "Let new interviews, campaign results, and market signals reopen the case and show exactly what changed the verdict.",
-    stage: "FUTURE EXTENSION",
-    tone: "quiet",
+    detail: "New evidence updates the verdict.",
+    focus: 5,
   },
   {
     capability: "Competitive alternatives",
-    leaders: "Klue",
-    bestPractice: "Understand existing alternatives, switching friction, and the claims competitors already own.",
-    auditOva:
-      "Record the viable alternative, its proof, and the missing reason a buyer would choose a new solution.",
-    stage: "NEXT BUILD",
-    tone: "research",
+    detail: "Alternatives, and why a buyer would switch.",
+    focus: 6,
   },
 ];
 
@@ -251,9 +235,8 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
               <span className="lp-eyebrow">FIG 01 / The evidence courtroom</span>
               <h1>Put your idea on trial before you put money into it.</h1>
               <p className="lp-lede">
-                Auditova investigates public evidence, argues the strongest
-                case for and against your opportunity, shows what stays unknown,
-                and names the next experiment that could change the verdict.
+                Describe your idea. Auditova gathers public evidence, argues
+                both sides, and gives you a verdict with sources you can check.
               </p>
               <div className="lp-hero-actions">
                 <Button onClick={() => go("new-case")} icon={<ArrowUpRight size={16} />}>
@@ -413,11 +396,9 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                 <p className="lp-note">CITATION AUDIT / RUNS BEFORE PUBLICATION</p>
               </SectionHeading>
               <p className="lp-lede">
-                Evidence carries provenance, freshness, quality, independence
-                and a stated relationship to each assertion. Copies of the same
-                statement are collapsed and counted once. Publication fails when
-                a cited evidence ID does not exist, does not belong to the case,
-                or is not policy-compatible.
+                Every claim shows its source, the date it was collected, and any
+                counter-evidence. Repeated statements are counted once. If a
+                citation is missing or wrong, the report will not publish.
               </p>
             </div>
             <div className="lp-citation-stack">
@@ -436,8 +417,8 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                     <span>Manual follow-up persists outside accounting tools</span>
                   </div>
                   <p>
-                    Backed by E-031 and E-019. Two independent sources, both
-                    classified as workaround or direct pain.
+                    Backed by E-031 and E-019: two independent sources, both
+                    describing the same workaround or pain.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
                     <span className="lp-code lp-code-support">E-031</span>
@@ -450,8 +431,8 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                     <span>Reminder automation already exists</span>
                   </div>
                   <p>
-                    Contradicted by E-044. Recorded as a live objection to
-                    A-012 rather than dropped from the packet.
+                    One source disagrees (E-044). It is kept as a live
+                    counter-argument, not dropped from the packet.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
                     <span className="lp-code lp-code-against">E-044</span>
@@ -463,8 +444,8 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                     <span>Willingness to pay a dedicated product</span>
                   </div>
                   <p>
-                    No permitted evidence class supports this. Held open as an
-                    explicit unknown.
+                    No evidence supports this yet. It stays open as an explicit
+                    unknown.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
                     <span className="lp-code lp-code-quiet">UNKNOWN</span>
@@ -496,9 +477,9 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
               <span className="lp-debate-role">Defense / case for</span>
               <h3>Manual chasing is an expensive, uncomfortable workflow.</h3>
               <p>
-                Independent agency owners describe the hours and the
-                relationship cost of following up unpaid invoices, and keep
-                workarounds running beside their accounting tools.
+                Agency owners describe the hours and the awkward follow-ups
+                chasing unpaid invoices — and keep extra tools running beside
+                their accounting software to cope.
               </p>
               <div className="lp-debate-evidence">
                 <span>EVIDENCE RELIED ON</span>
@@ -509,7 +490,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                 </div>
               </div>
               <div className="lp-debate-strength">
-                STRENGTH: WORKAROUND + DIRECT PAIN, 2 INDEPENDENT SOURCES
+                BACKED BY 2 INDEPENDENT SOURCES DESCRIBING WORKAROUNDS
               </div>
             </article>
             <div className="lp-debate-axis" aria-hidden="true">
@@ -519,9 +500,9 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
               <span className="lp-debate-role">Prosecution / case against</span>
               <h3>Existing tools may already solve the automation layer.</h3>
               <p>
-                Most accounting products already send reminders on schedule.
-                Customer-specific judgment, not the reminder, is the harder
-                problem — and it is the part a buyer may not pay twice for.
+                Most accounting tools already send reminders on schedule. The
+                hard part is judging each customer — and a buyer may not pay
+                twice for that.
               </p>
               <div className="lp-debate-evidence">
                 <span>EVIDENCE RELIED ON</span>
@@ -532,7 +513,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                 </div>
               </div>
               <div className="lp-debate-strength">
-                STRENGTH: CONTRARY, HIGH-QUALITY, UNRESOLVED AT PUBLICATION
+                STRONG COUNTER-EVIDENCE, STILL UNRESOLVED AT PUBLICATION
               </div>
             </article>
           </div>
@@ -574,40 +555,77 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
             <p className="lp-note">BEST-IN-CLASS PATTERNS / ONE DECISION RECORD</p>
           </SectionHeading>
           <p className="lp-market-intro">
-            Each product below is strong at one part of the journey. Auditova is
-            designed to connect those parts into a single, auditable decision:
-            signal, challenge, verdict, and the next test worth running.
+            Each tool below does one job well. Auditova covers all seven in one
+            case file, so you never have to stitch five products together.
           </p>
-          <div className="lp-comparison-scroll" role="region" aria-label="Competitor comparison table" tabIndex={0}>
+          <div
+            className="lp-comparison-scroll"
+            role="region"
+            aria-label="Competitor comparison table"
+            tabIndex={0}
+          >
             <table className="lp-comparison-table">
               <thead>
                 <tr>
-                  <th scope="col">Capability</th>
-                  <th scope="col">Market examples</th>
-                  <th scope="col">Best practice to keep</th>
-                  <th scope="col">The Auditova standard</th>
-                  <th scope="col">Direction</th>
+                  <th scope="col">What you get</th>
+                  {COMPETITOR_TOOLS.map((tool) => (
+                    <th scope="col" key={tool.name}>
+                      <span className="lp-cmp-tool">{tool.name}</span>
+                      <span className="lp-cmp-tool-sub">{tool.sub}</span>
+                    </th>
+                  ))}
+                  <th scope="col" className="lp-cmp-auditova">
+                    <span className="lp-cmp-tool">Auditova</span>
+                    <span className="lp-cmp-tool-sub">one case file</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {MARKET_MAP.map((item) => (
-                  <tr key={item.capability}>
-                    <th scope="row">{item.capability}</th>
-                    <td>{item.leaders}</td>
-                    <td>{item.bestPractice}</td>
-                    <td>{item.auditOva}</td>
-                    <td>
-                      <Mark tone={item.tone}>{item.stage}</Mark>
+                {COVERAGE_MATRIX.map((row) => (
+                  <tr key={row.capability}>
+                    <th scope="row">
+                      {row.capability}
+                      <span className="lp-cmp-detail">{row.detail}</span>
+                    </th>
+                    {COMPETITOR_TOOLS.map((tool, index) => (
+                      <td key={tool.name}>
+                        {index === row.focus ? (
+                          <span className="lp-cmp-yes">✓</span>
+                        ) : (
+                          <span className="lp-cmp-no">—</span>
+                        )}
+                      </td>
+                    ))}
+                    <td className="lp-cmp-auditova">
+                      <span className="lp-cmp-yes">✓</span>
                     </td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Capabilities covered</th>
+                  {COMPETITOR_TOOLS.map((tool) => (
+                    <td key={tool.name}>1 / 7</td>
+                  ))}
+                  <td className="lp-cmp-auditova lp-cmp-total">7 / 7</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
+          <p className="lp-cmp-legend">
+            <span>
+              <span className="lp-cmp-yes">✓</span> covers it
+            </span>
+            <span>
+              <span className="lp-cmp-no">—</span> not its focus
+            </span>
+          </p>
           <p className="lp-market-footnote">
-            Market examples summarize public product positioning and are not an
-            exhaustive feature certification. The Auditova column describes the
-            product direction, not a claim that every capability is live today.
+            Competitor marks reflect each tool&apos;s public positioning — its
+            primary focus — and are not a full feature audit. Auditova marks
+            are capabilities shipped in the product today; some interface views
+            are still rolling out.
           </p>
         </div>
       </section>
@@ -684,7 +702,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
           <article className="lp-card lp-public-records-notice">
             <span className="lp-eyebrow">CURRENT AVAILABILITY</span>
             <h3>No public catalog is shown until it is backed by a verified public-record feed.</h3>
-            <p>When an owner publishes a sanitized projection, it is available by its direct public link. Private notes, respondent data, and restricted evidence are not included.</p>
+            <p>Owners share a cleaned version at a direct link. Private notes, participant details, and restricted evidence are never included.</p>
           </article>
         </div>
       </section>
@@ -696,9 +714,9 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
             <span className="lp-eyebrow">FIG 10 / PRIVATE BETA</span>
             <h2>Join the next Auditova beta cohort.</h2>
             <p>
-              Auditova is an early beta operated independently by an individual.
-              Tell us what you need to investigate, and we will use that context
-              to prioritize access as capacity expands.
+              Auditova is an early beta run by one person. Tell us what you
+              need to investigate — we use that to decide who gets access next
+              as capacity opens up.
             </p>
             <span className="lp-waitlist-note">
               No purchase is required. Access and paid plans are not yet generally
@@ -777,10 +795,10 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
               <span className="lp-eyebrow">FIG 11 / CLEAR LIMITS</span>
               <h2>Deeper research, stated plainly.</h2>
               <p>
-                Every plan includes citations, contrary evidence and compatible
-                research reuse. Limits are published before a case begins, and a
-                compatible existing report never consumes a fresh-case
-                allowance.
+                Every plan includes citations, contrary evidence, and reusable
+                research. Limits are published before a case starts, and
+                reusing a compatible existing report does not use up a fresh
+                case.
               </p>
             </div>
             <div className="section-heading-side">

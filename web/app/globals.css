@@ -737,22 +737,33 @@ a.lp-card-link:hover, button.lp-card-link:hover { border-color: var(--ink); box-
 .lp-market-section { background: var(--paper-strong); }
 .lp-market-intro { max-width: 68ch; margin: -22px 0 32px; color: var(--ink-soft); font-size: 15px; line-height: 1.62; }
 .lp-comparison-scroll { border: 1px solid var(--line-strong); border-top: 3px solid var(--ink); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-soft); overflow-x: auto; }
-.lp-comparison-table { width: 100%; min-width: 1030px; border-collapse: collapse; }
-.lp-comparison-table th, .lp-comparison-table td { padding: 17px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.lp-comparison-table thead th { color: var(--ink-soft); background: var(--paper-soft); font: var(--lp-mono-sm); letter-spacing: .09em; text-transform: uppercase; }
-.lp-comparison-table thead th:nth-child(1) { width: 16%; }
-.lp-comparison-table thead th:nth-child(2) { width: 18%; }
-.lp-comparison-table thead th:nth-child(3) { width: 24%; }
-.lp-comparison-table thead th:nth-child(4) { width: 32%; }
-.lp-comparison-table thead th:nth-child(5) { width: 10%; }
+.lp-comparison-table { width: 100%; min-width: 1160px; border-collapse: collapse; }
+.lp-comparison-table th, .lp-comparison-table td { padding: 15px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.lp-comparison-table thead th { color: var(--ink-soft); background: var(--paper-soft); font: var(--lp-mono-sm); letter-spacing: .09em; text-transform: uppercase; vertical-align: bottom; }
+.lp-comparison-table thead th:nth-child(1) { width: 25%; }
+.lp-comparison-table thead th:nth-child(n+2) { width: 9%; text-align: center; }
+.lp-comparison-table thead th:nth-child(9) { width: 12%; }
 .lp-comparison-table tbody tr:last-child th, .lp-comparison-table tbody tr:last-child td { border-bottom: 0; }
 .lp-comparison-table tbody tr { transition: background-color var(--ease); }
 .lp-comparison-table tbody tr:hover { background: var(--paper-strong); }
-.lp-comparison-table tbody th { color: var(--ink); font: 400 18px/1.18 var(--display); letter-spacing: -.012em; }
-.lp-comparison-table td { color: var(--ink-soft); font-size: 12.5px; line-height: 1.52; }
-.lp-comparison-table td:nth-child(2) { color: var(--blue); font: var(--lp-mono-sm); line-height: 1.52; letter-spacing: .03em; }
+.lp-comparison-table tbody th { color: var(--ink); font: 400 17px/1.2 var(--display); letter-spacing: -.012em; }
+.lp-comparison-table td { color: var(--ink-soft); font-size: 12.5px; line-height: 1.52; text-align: center; vertical-align: middle; }
+.lp-cmp-tool { display: block; color: var(--ink); font: 700 12px/1.2 var(--mono); letter-spacing: .02em; text-transform: none; }
+.lp-cmp-tool-sub { display: block; margin-top: 3px; color: var(--muted); font: 400 10px/1.3 var(--mono); letter-spacing: .03em; text-transform: none; }
+.lp-cmp-detail { display: block; margin-top: 6px; color: var(--ink-soft); font: 400 12.5px/1.45 var(--body); letter-spacing: 0; text-transform: none; }
+.lp-cmp-yes { color: var(--green); font-size: 17px; font-weight: 700; line-height: 1; }
+.lp-cmp-no { color: var(--line-strong); font-size: 15px; }
+.lp-comparison-table th.lp-cmp-auditova, .lp-comparison-table td.lp-cmp-auditova { background: var(--green-soft); border-left: 2px solid var(--ink); color: var(--ink); }
+.lp-comparison-table thead th.lp-cmp-auditova { background: var(--green-soft); }
+.lp-comparison-table tfoot th, .lp-comparison-table tfoot td { border-bottom: 0; border-top: 2px solid var(--ink); background: var(--paper-soft); color: var(--ink); font: 700 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: center; vertical-align: middle; padding-top: 12px; padding-bottom: 12px; }
+.lp-comparison-table tfoot th { text-align: left; }
+.lp-comparison-table tfoot td.lp-cmp-auditova, .lp-comparison-table tfoot th.lp-cmp-auditova { background: var(--green-soft); }
+.lp-comparison-table tfoot td.lp-cmp-total { color: var(--green); font-size: 13px; }
 .lp-comparison-table .mark { white-space: nowrap; }
-.lp-market-footnote { max-width: 86ch; margin: 14px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.lp-cmp-legend { display: flex; gap: 18px; margin: 14px 0 0; color: var(--ink-soft); font: 400 11px/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.lp-cmp-legend .lp-cmp-yes { font-size: 13px; }
+.lp-cmp-legend .lp-cmp-no { font-size: 13px; }
+.lp-market-footnote { max-width: 86ch; margin: 8px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
 
 /* --- 9. Coverage -------------------------------------------------------- */
 .lp-coverage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lp-gap); }
