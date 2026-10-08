@@ -12,6 +12,14 @@ log = get_logger(__name__)
 SYSTEM_JSON = "You must respond with valid JSON only. No markdown fences."
 
 
+class LLMQuotaExhausted(Exception):
+    """The model provider refused for billing reasons (no credits left).
+
+    Raised instead of a generic HTTP error so the worker records an
+    operator-actionable run failure instead of INTERNAL_ERROR.
+    """
+
+
 async def chat_json(
     system: str, user: str, model: str | None = None, max_tokens: int = 2000
 ) -> dict | list:
@@ -35,7 +43,16 @@ async def chat_json(
                 "temperature": 0.2,
             },
         )
-        r.raise_for_status()
+        try:
+            r.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            if r.status_code == 429 and "insufficient_quota" in r.text:
+                raise LLMQuotaExhausted(
+                    "The OpenAI account has no credits left. Add credits at "
+                    "platform.openai.com/settings/organization/billing, then "
+                    "re-run research."
+                ) from exc
+            raise
         content = r.json()["choices"][0]["message"]["content"]
         return json.loads(content)
 

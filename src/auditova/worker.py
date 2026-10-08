@@ -12,6 +12,7 @@ from typing import Any
 from .citation_audit import audit_citations_v2, has_v2_citation_data
 from .config import settings
 from .graph import run_pipeline
+from .llm import LLMQuotaExhausted
 from .logging_utils import get_logger
 from .scholarly_mine import ScholarlyCacheRequest
 from .source_capabilities import required_capability_for_source
@@ -299,6 +300,11 @@ class ResearchWorker:
             except RepositoryError as exc:
                 if await self.database.fail_run(run.id, run.lease_token, exc.code, exc.message):
                     log.warning("run_failed", run_id=run.id, code=exc.code)
+            except LLMQuotaExhausted as exc:
+                if await self.database.fail_run(
+                    run.id, run.lease_token, "LLM_QUOTA_EXHAUSTED", str(exc)
+                ):
+                    log.warning("run_failed", run_id=run.id, code="LLM_QUOTA_EXHAUSTED")
             except Exception:
                 log.exception("run_failed", run_id=run.id, code="INTERNAL_ERROR")
                 await self.database.fail_run(
