@@ -2891,24 +2891,34 @@ class Database:
             if entry:
                 quota = await session.get(QuotaPeriod, entry.quota_period_id, with_for_update=True)
                 if quota:
-                    quota.reserved = max(0, quota.reserved - entry.amount)
                     action = "consume" if state == "completed" else "release"
-                    if state == "completed":
-                        quota.consumed += entry.amount
-                    else:
-                        quota.released += entry.amount
-                    session.add(
-                        QuotaEntry(
-                            id=str(uuid4()),
-                            user_id=run.owner_id,
-                            quota_period_id=quota.id,
-                            run_id=run.id,
-                            action=action,
-                            amount=entry.amount,
-                            reason=message,
-                            idempotency_key=f"run:{run.id}:{action}",
+                    idempotency_key = f"run:{run.id}:{action}"
+                    # Retried runs must not settle twice: the first finish
+                    # already moved the quota. Skip when the entry exists.
+                    settled = await session.scalar(
+                        select(QuotaEntry.id).where(
+                            QuotaEntry.user_id == run.owner_id,
+                            QuotaEntry.idempotency_key == idempotency_key,
                         )
                     )
+                    if settled is None:
+                        quota.reserved = max(0, quota.reserved - entry.amount)
+                        if state == "completed":
+                            quota.consumed += entry.amount
+                        else:
+                            quota.released += entry.amount
+                        session.add(
+                            QuotaEntry(
+                                id=str(uuid4()),
+                                user_id=run.owner_id,
+                                quota_period_id=quota.id,
+                                run_id=run.id,
+                                action=action,
+                                amount=entry.amount,
+                                reason=message,
+                                idempotency_key=idempotency_key,
+                            )
+                        )
 
     def _normalized_input(self, payload: dict[str, Any]) -> dict[str, Any]:
         def normalize_text(value: Any) -> str:

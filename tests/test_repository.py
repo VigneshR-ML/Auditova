@@ -682,3 +682,44 @@ async def test_tampered_audit_entry_fails_chain_verification(database: Database)
 
     assert verification["valid"] is False
     assert verification["brokenSequences"] == [1]
+
+
+@pytest.mark.asyncio
+async def test_failed_run_release_is_idempotent_on_retry(database: Database) -> None:
+    from auditova.store.orm import QuotaEntry, ResearchRun
+
+    _, created = await database.create_case_and_run(
+        "user-a",
+        case_payload(cache_mode="fresh"),
+        "case-create-0006",
+        [{"source": "github", "status": "enabled"}],
+    )
+    run = await database.claim_next_run("test-worker")
+    assert run and run.id == created["runId"]
+    assert await database.fail_run(run.id, run.lease_token, "E1", "first failure")
+    # Operator re-queues the run after fixing the cause (mirrors the lease
+    # path: same run finished twice must settle quota exactly once).
+    async with database.sessions.begin() as session:
+        row = await session.get(ResearchRun, run.id)
+        assert row is not None
+        row.status = "queued"
+        row.error_code = None
+        row.error_detail = None
+        row.lease_token = None
+        row.heartbeat_at = None
+        row.started_at = None
+        row.completed_at = None
+    retried = await database.claim_next_run("test-worker")
+    assert retried and retried.id == run.id
+    assert await database.fail_run(retried.id, retried.lease_token, "E2", "second failure")
+    entitlement = await database.entitlement("user-a")
+    assert entitlement["released"] == 1
+    async with database.sessions() as session:
+        releases = (
+            await session.scalars(
+                select(QuotaEntry).where(
+                    QuotaEntry.run_id == run.id, QuotaEntry.action == "release"
+                )
+            )
+        ).all()
+    assert len(releases) == 1
