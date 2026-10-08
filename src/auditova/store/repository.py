@@ -233,13 +233,15 @@ class Database:
         if database_url.startswith("postgresql+asyncpg://"):
             # Supabase's pooler runs in transaction mode (port 6543), which
             # does not support protocol-level prepared statements: server
-            # sessions float between client checkouts, so cached statement
-            # names collide ("prepared statement __asyncpg_stmt_N__ already
-            # exists"). Disable the statement cache and give any residual
-            # prepares unique names. aiosqlite (dev/test) rejects these
-            # arguments, so they apply to asyncpg only.
+            # sessions float between client checkouts, so prepared statements
+            # neither survive nor keep unique names. Disable both the
+            # asyncpg-level and the SQLAlchemy-dialect-level statement caches
+            # and give any residual prepares unique names. aiosqlite
+            # (dev/test) rejects these arguments, so they apply to asyncpg
+            # only.
             connect_args = {
                 "statement_cache_size": 0,
+                "prepared_statement_cache_size": 0,
                 "prepared_statement_name_func": lambda: f"__auditova_{uuid4().hex}__",
             }
         self.engine: AsyncEngine = create_async_engine(
