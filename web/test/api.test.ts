@@ -33,4 +33,59 @@ describe("api client", () => {
       new ApiError("REPORT_NOT_FOUND", "Report not found."),
     );
   });
+
+  it("retries once when the proxy reports a waking backend, reusing the idempotency key", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: { code: "SERVICE_UNAVAILABLE", message: "The research service is unavailable." },
+            }),
+            { status: 503 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ data: { ok: true } }), { status: 200 }),
+        );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const pending = api<{ ok: boolean }>("cases/preflight", { method: "POST", body: "{}" }, true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(pending).resolves.toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const firstKey = new Headers(fetchMock.mock.calls[0][1].headers).get("idempotency-key");
+      const secondKey = new Headers(fetchMock.mock.calls[1][1].headers).get("idempotency-key");
+      expect(firstKey).toMatch(/^[\da-f-]{36}$/);
+      expect(secondKey).toBe(firstKey);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives up after the second unavailable response", async () => {
+    vi.useFakeTimers();
+    try {
+      const unavailable = () =>
+        new Response(
+          JSON.stringify({
+            error: { code: "SERVICE_UNAVAILABLE", message: "The research service is unavailable." },
+          }),
+          { status: 503 },
+        );
+      const fetchMock = vi.fn().mockResolvedValueOnce(unavailable()).mockResolvedValueOnce(unavailable());
+      vi.stubGlobal("fetch", fetchMock);
+
+      const pending = api("cases/preflight", { method: "POST", body: "{}" });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(pending).rejects.toEqual(
+        new ApiError("SERVICE_UNAVAILABLE", "The research service is unavailable."),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ALLOWED_METHODS = new Set(["GET", "POST", "PATCH"]);
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 50_000;
 const MAX_PROXY_BODY_BYTES = 65_536;
 const MAX_PROXY_RESPONSE_BYTES = 1_048_576;
 
