@@ -41,6 +41,11 @@ def _provider_chain() -> list[tuple[str, str]]:
     return [(name, keys[name]) for name in ordered if keys[name]]
 
 
+def llm_configured() -> bool:
+    """Whether any model provider has a key (Groq free tier or OpenAI)."""
+    return bool(_provider_chain())
+
+
 def _model_for(provider: str, requested: str | None) -> str:
     """Map the canonical OpenAI model setting onto the provider's models."""
     if provider == "groq":

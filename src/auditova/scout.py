@@ -79,7 +79,7 @@ async def generate_seed_queries(
     niche: str, subreddits: list[str] | None = None, scope: dict[str, Any] | None = None
 ) -> list[str]:
     scope_context = _scope_context(scope)
-    if settings.OPENAI_API_KEY:
+    if llm.llm_configured():
         sys = 'Generate Reddit search queries to surface pain points. Return JSON {"queries": [...]}. 8-12 specific queries.'
         user = (
             f"Niche: {niche}\n{scope_context}\nSubreddits: {subreddits or []}\n"

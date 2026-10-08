@@ -122,3 +122,67 @@ async def test_llm_normalization_still_filters_promotions_and_excluded_terms(
 
     assert await normalize_posts(posts, "invoice follow-up", "run-1")
     assert await normalize_posts(posts, "invoice follow-up", "run-1", ["invoice"]) == []
+
+
+def test_llm_configured_accepts_either_provider(monkeypatch: pytest.MonkeyPatch):
+    from auditova.llm import llm_configured
+
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    assert not llm_configured()
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "groq-key")
+    assert llm_configured()
+
+
+@pytest.mark.asyncio
+async def test_normalize_posts_drops_llm_skipped_off_niche(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test-key")
+
+    async def fake_extract(posts, niche):
+        return [{"source_index": 1, "skip": True}]
+
+    monkeypatch.setattr(normalize, "_llm_extract_batch", fake_extract)
+    posts = [
+        RawPost(title="Manual invoice follow-up wastes hours every week"),
+        RawPost(
+            title="Anyone else invoice followers for GTA tournaments?",
+            body="Manual tracking is painful.",
+        ),
+    ]
+
+    out = await normalize_posts(posts, "invoice follow-up", "run-1")
+    assert [pain.title for pain in out] == ["Manual invoice follow-up wastes hours every week"]
+
+
+def test_relevance_guard_caps_off_niche_worth():
+    from auditova.worth_gate import heuristic_score
+
+    strong = _p("Would pay for one-click fix, waste 6hrs weekly")
+    strong.willingness_to_pay_signal = "explicit"
+    strong.num_comments = 100
+    strong.relevance_score = 0.2
+    capped = heuristic_score(strong)
+    assert capped.choice == "need_more_evidence"
+    assert any("floor" in reason for reason in capped.reasons)
+    strong.relevance_score = 0.9
+    assert heuristic_score(strong).choice == "worth_solving"
+
+
+def test_wtp_implicit_requires_effort_not_emotion():
+    from auditova.normalize import _local_extract
+
+    emotional = RawPost(title="I hate this, so frustrating", body="annoying every day")
+    assert _local_extract(emotional, "niche", "run-1").willingness_to_pay_signal == "none"
+    effort = RawPost(
+        title="Manual copy paste wastes hours",
+        body="looking for workaround, tried spreadsheets",
+    )
+    assert _local_extract(effort, "niche", "run-1").willingness_to_pay_signal == "implicit"
+
+
+def test_gate_system_rejects_off_niche():
+    from auditova.worth_gate import GATE_SYSTEM
+
+    assert "unrelated" in GATE_SYSTEM and "not_worth" in GATE_SYSTEM

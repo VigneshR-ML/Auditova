@@ -47,7 +47,7 @@ def _parse_arg(data: dict, pain_id: str, side: str, allowed_urls: set[str]) -> D
 
 
 async def prosecutor(pain: PainCandidate, evidence: EvidencePack) -> DebateArg:
-    if not settings.OPENAI_API_KEY:
+    if not llm.llm_configured():
         wtp = pain.willingness_to_pay_signal
         noun, strength = _source_description(pain)
         score = min(
@@ -83,7 +83,7 @@ async def prosecutor(pain: PainCandidate, evidence: EvidencePack) -> DebateArg:
 
 
 async def defense(pain: PainCandidate, evidence: EvidencePack) -> DebateArg:
-    if not settings.OPENAI_API_KEY:
+    if not llm.llm_configured():
         source_count = len(set(pain.evidence_urls))
         score = min(10.0, 7.5 - min(3.0, source_count * 0.6) + (1.0 if not evidence.facts else 0.0))
         return DebateArg(

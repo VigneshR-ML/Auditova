@@ -38,9 +38,7 @@ async def judge_one(
         f"Facts: {[f['url'] for f in evidence.facts[:4]]}"
     )
     data = (
-        await llm.chat_json(sys, user, model=settings.JUDGE_MODEL)
-        if settings.OPENAI_API_KEY
-        else {}
+        await llm.chat_json(sys, user, model=settings.JUDGE_MODEL) if llm.llm_configured() else {}
     )
     if not isinstance(data, dict):
         data = {}

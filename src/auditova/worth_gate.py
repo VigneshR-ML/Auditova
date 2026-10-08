@@ -28,6 +28,8 @@ def pain_to_gate_state(pain: PainCandidate) -> dict:
     return {
         "title": pain.title,
         "description": pain.description,
+        "niche": pain.niche,
+        "relevance_score": pain.relevance_score,
         "upvotes": pain.upvotes,
         "num_comments": pain.num_comments,
         "post_count": pain.post_count,
@@ -35,15 +37,13 @@ def pain_to_gate_state(pain: PainCandidate) -> dict:
         "velocity_per_week": pain.velocity_per_week,
         "wtp": pain.willingness_to_pay_signal,
         "emotion": pain.emotion,
-        "relevance_score": pain.relevance_score,
         "signal_strength": pain.signal_strength,
         "solutions_mentioned": pain.current_solutions_mentioned,
-        "niche": pain.niche,
     }
 
 
 def heuristic_score(pain: PainCandidate) -> GateVerdict:
-    """Deterministic offline fallback. Used when OPENAI_API_KEY is missing."""
+    """Deterministic offline fallback. Used when no LLM provider is configured."""
     scores: dict[str, float] = {}
     scores["frequency"] = min(
         1.0, (pain.post_count / 5 + pain.num_comments / 50 + pain.velocity_per_week / 5) / 3 + 0.3
@@ -75,12 +75,18 @@ def heuristic_score(pain: PainCandidate) -> GateVerdict:
         choice = "need_more_evidence"
     else:
         choice = "not_worth"
+    reasons = [f"{k}={v:.2f}" for k, v in scores.items()]
+    guarded = relevance_guard(pain, choice)
+    if guarded != choice:
+        reasons.append(
+            f"relevance {pain.relevance_score:.2f} below the niche floor; capped at {guarded}"
+        )
     return GateVerdict(
         pain_id=pain.pain_id,
-        choice=choice,  # type: ignore[arg-type]
+        choice=guarded,  # type: ignore[arg-type]
         p=round(avg, 3),
         confidence=round(min(0.95, 0.5 + abs(avg - 0.5)), 3),
-        reasons=[f"{k}={v:.2f}" for k, v in scores.items()],
+        reasons=reasons,
         constraint_scores={k: round(v, 3) for k, v in scores.items()},
     )
 
@@ -92,12 +98,20 @@ GATE_SYSTEM = (
     'Return JSON only: {"constraint_scores": {name: 0..1}, "reasons": ["..."], '
     '"choice": "worth_solving|not_worth|need_more_evidence"}. '
     "worth_solving = strong recurring pain with WTP and shippable scope. "
-    "need_more_evidence = promising but thin signals. not_worth = fad, solved, or no WTP."
+    "need_more_evidence = promising but thin signals. not_worth = fad, solved, or no WTP. "
+    "If the pain is unrelated to the stated niche, choose not_worth and say so in reasons."
 )
 
 
+def relevance_guard(pain: PainCandidate, choice: str) -> str:
+    """Cap off-niche pains below worth_solving regardless of their average."""
+    if pain.relevance_score < 0.3 and choice == "worth_solving":
+        return "need_more_evidence"
+    return choice
+
+
 async def gate_classify(pain: PainCandidate) -> GateVerdict:
-    if not settings.OPENAI_API_KEY:
+    if not llm.llm_configured():
         return heuristic_score(pain)
     state = pain_to_gate_state(pain)
     try:
@@ -120,12 +134,18 @@ async def gate_classify(pain: PainCandidate) -> GateVerdict:
                 choice = "need_more_evidence"
             else:
                 choice = "not_worth"
+        reasons = list(data.get("reasons", []) or [])[:8]
+        guarded = relevance_guard(pain, choice)
+        if guarded != choice:
+            reasons.append(
+                f"relevance {pain.relevance_score:.2f} below the niche floor; capped at {guarded}"
+            )
         return GateVerdict(
             pain_id=pain.pain_id,
-            choice=choice,
+            choice=guarded,
             p=round(avg, 3),
             confidence=round(float(data.get("confidence", min(0.95, 0.5 + abs(avg - 0.5)))), 3),
-            reasons=list(data.get("reasons", []) or [])[:8],
+            reasons=reasons,
             constraint_scores={k: round(v, 3) for k, v in scores.items()},
         )
     except Exception as e:  # noqa: BLE001 - external LLM failure uses deterministic scoring

@@ -16,7 +16,7 @@ WTP_EXPLICIT = re.compile(
     re.IGNORECASE,
 )
 WTP_IMPLICIT = re.compile(
-    r"waste.*hour|manual|copy.?paste|spreadsheet hell|workaround|frustrat|annoy|hate",
+    r"waste.*hour|manual|copy.?paste|spreadsheet hell|workaround|pay.*(?:tool|plan)|paying for",
     re.IGNORECASE,
 )
 PAIN_SIGNAL = re.compile(
@@ -172,9 +172,15 @@ def _local_extract(post: RawPost, niche: str, run_id: str) -> PainCandidate:
 async def _llm_extract_batch(posts: list[RawPost], niche: str) -> list[dict]:
     sys = (
         "Extract at most one concrete startup pain from each Reddit post. Do not invent claims. "
+        "Skip any post that is not about the niche stated on the first line: mark it "
+        '{"source_index":N,"skip":true} and omit it from pains entirely rather than '
+        "stretching it into one. "
         'Return JSON {"pains": [{"source_index":0,"title":"","description":"",'
         '"emotion":"","willingness_to_pay_signal":"","current_solutions_mentioned":[],'
         '"solution_approaches_inferred":[],"switching_friction":[]}]}. '
+        "willingness_to_pay_signal must be grounded in the post text: explicit only for a "
+        "stated price or payment, implicit only for a concrete paid workaround or quantified "
+        "cost, otherwise none. "
         "Preserve the POST index in source_index."
     )
     bundle = "\n\n".join(
@@ -282,13 +288,18 @@ async def normalize_posts(
         if _is_pain_post(post, relevance_niche)
         and not _matches_excluded_term(f"{post.title}\n{post.body}", excluded)
     ]
-    if settings.OPENAI_API_KEY and eligible_posts:
+    if llm.llm_configured() and eligible_posts:
         sem = asyncio.Semaphore(4)
 
         async def one_chunk(chunk: list[RawPost]) -> list[PainCandidate]:
             async with sem:
                 extracted = await _llm_extract_batch(chunk, niche)
                 out = [_local_extract(post, niche, run_id) for post in chunk]
+                skipped = {
+                    e.get("source_index")
+                    for e in extracted
+                    if isinstance(e, dict) and e.get("skip") is True
+                }
                 for position, e in enumerate(extracted):
                     if not isinstance(e, dict):
                         continue
@@ -319,8 +330,9 @@ async def normalize_posts(
                             ][:5]
                 return [
                     pain
-                    for pain in out
-                    if not _matches_excluded_term(f"{pain.title}\n{pain.description}", excluded)
+                    for index, pain in enumerate(out)
+                    if index not in skipped
+                    and not _matches_excluded_term(f"{pain.title}\n{pain.description}", excluded)
                 ]
 
         chunks = [eligible_posts[i : i + 6] for i in range(0, len(eligible_posts), 6)]
