@@ -95,4 +95,64 @@ describe("connected report provenance", () => {
     expect(sourceLinks[0]).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.queryByRole("link", { name: /javascript/i })).not.toBeInTheDocument();
   });
+
+  it("renders falsification criteria, conflict readings, and the knowledge graph", async () => {
+    const report = {
+      id: "report-2",
+      caseId: "case-1",
+      version: 2,
+      summary: { verdict: "TEST", opportunity: 62, confidence: 54, evidenceCount: 4 },
+      freshUntil: "2026-09-29T00:00:00.000Z",
+      citationAuditBps: 9500,
+      report: {
+        top5: [
+          {
+            title: "Epistemic test",
+            decision: "Test",
+            falsification_criteria: ["Would be refuted by explicit willingness to pay."],
+            evidence: { facts: [] },
+          },
+        ],
+        epistemic: {
+          worth_threshold: 0.62,
+          evidence_threshold: 0.45,
+          recorded_at: "2026-10-08T04:00:00.000Z",
+        },
+        conflicts: [
+          {
+            id: "wtp_split-12345678",
+            kind: "wtp_split",
+            title: "Same evidence, opposite willingness to pay",
+            summary: "Both readings cannot be right about the same buyers.",
+            pain_ids: ["p1"],
+            evidence_urls: [],
+            status: "open",
+          },
+        ],
+        knowledge_graph: {
+          version: 2,
+          previous_version: 1,
+          nodes: [
+            { id: "p1", kind: "pain", label: "Epistemic test", verdict: "Test", version: 2 },
+          ],
+          edges: [],
+        },
+      },
+    } as unknown as Report;
+
+    apiMock.mockResolvedValue(report);
+    render(<ConnectedReportPage go={vi.fn()} reportId="report-2" />);
+
+    expect(await screen.findByText("What would prove this wrong")).toBeInTheDocument();
+    expect(
+      screen.getByText("Would be refuted by explicit willingness to pay."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/judged against worth/i)).toBeInTheDocument();
+    expect(screen.getByText("Conflict readings")).toBeInTheDocument();
+    expect(
+      screen.getByText("Same evidence, opposite willingness to pay"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("WTP SPLIT")).toBeInTheDocument();
+    expect(screen.getByText("Knowledge graph")).toBeInTheDocument();
+  });
 });

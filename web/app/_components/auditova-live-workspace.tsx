@@ -43,9 +43,12 @@ import {
   type CaseCreated,
   type CaseDraft,
   type CaseSummary,
+  type ConflictReading,
   type Entitlement,
   type ExportDownload,
   type ExportRecord,
+  type KnowledgeGraphEdge,
+  type KnowledgeGraphNode,
   type Preflight,
   type Report,
   type ReportComparison,
@@ -1212,6 +1215,151 @@ export function ConnectedProceedingsPage({
   );
 }
 
+const LEDGER_VERDICT_FILL: Record<string, string> = {
+  BUILD: "var(--green)",
+  TEST: "var(--amber)",
+  WATCH: "var(--blue)",
+  PASS: "var(--red)",
+};
+
+function KnowledgeLedgerFigure({
+  nodes,
+  edges,
+  conflicts,
+}: {
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
+  conflicts: ConflictReading[];
+}) {
+  const nodeIds = new Set(nodes.map((node, index) => node.id ?? `node-${index}`));
+  const contradictPairs: Array<[string, string]> = [];
+  conflicts.forEach((conflict) => {
+    const ids = (conflict.pain_ids ?? []).filter(
+      (id): id is string => typeof id === "string" && nodeIds.has(id),
+    );
+    for (let first = 0; first < ids.length; first += 1) {
+      for (let second = first + 1; second < ids.length; second += 1) {
+        if (contradictPairs.length < 12) contradictPairs.push([ids[first], ids[second]]);
+      }
+    }
+  });
+  const versions = Array.from(
+    new Set(nodes.map((node) => (typeof node.version === "number" ? node.version : -1))),
+  ).sort((a, b) => a - b);
+  const columns = new Map<number, number>();
+  versions.forEach((version, index) => columns.set(version, 90 + index * 290));
+  const counters = new Map<number, number>();
+  const placed = nodes.map((node, index) => {
+    const version = typeof node.version === "number" ? node.version : -1;
+    const order = counters.get(version) ?? 0;
+    counters.set(version, order + 1);
+    return {
+      id: node.id ?? `node-${index}`,
+      x: columns.get(version) ?? 380,
+      y: 44 + order * 40,
+      node,
+    };
+  });
+  const height = Math.max(120, ...placed.map((item) => item.y)) + 44;
+  const byId = new Map(placed.map((item) => [item.id, item]));
+  const drawn = edges.slice(0, 24).filter((edge) => edge.from && edge.to);
+  return (
+    <figure className="knowledge-figure">
+      {placed.length ? (
+        <svg
+          viewBox={`0 0 760 ${height}`}
+          role="img"
+          aria-label="Knowledge graph across report versions"
+        >
+          {drawn.map((edge, index) => {
+            const from = edge.from ? byId.get(edge.from) : undefined;
+            const to = edge.to ? byId.get(edge.to) : undefined;
+            if (!from || !to) return null;
+            return (
+              <line
+                key={`edge-${index}`}
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                stroke="var(--ink-soft)"
+                strokeWidth={edge.kind === "superseded_by" ? 2 : 1}
+                strokeDasharray={edge.kind === "shares_evidence" ? "5 4" : undefined}
+              />
+            );
+          })}
+          {contradictPairs.map(([fromId, toId], index) => {
+            const from = byId.get(fromId);
+            const to = byId.get(toId);
+            if (!from || !to) return null;
+            return (
+              <line
+                key={`conflict-${index}`}
+                x1={from.x}
+                y1={from.y - 9}
+                x2={to.x}
+                y2={to.y - 9}
+                stroke="var(--amber)"
+                strokeWidth={2}
+              />
+            );
+          })}
+          {placed.map((item) =>
+            item.node.kind === "evidence" ? (
+              <g key={item.id}>
+                <rect
+                  x={item.x - 5}
+                  y={item.y - 5}
+                  width={10}
+                  height={10}
+                  fill="var(--ink-soft)"
+                />
+                <text x={item.x + 12} y={item.y + 3}>
+                  {(readableText(item.node.label) ?? "evidence").slice(0, 30)}
+                </text>
+              </g>
+            ) : (
+              <g key={item.id}>
+                <circle
+                  cx={item.x}
+                  cy={item.y}
+                  r={7}
+                  fill={
+                    LEDGER_VERDICT_FILL[
+                      String(item.node.verdict ?? "").toUpperCase()
+                    ] ?? "var(--ink)"
+                  }
+                />
+                <text x={item.x + 14} y={item.y + 3}>
+                  {(readableText(item.node.label) ?? "pain").slice(0, 30)}
+                </text>
+              </g>
+            ),
+          )}
+        </svg>
+      ) : (
+        <p className="section-intro">
+          The knowledge graph starts with the next published version.
+        </p>
+      )}
+      <div className="knowledge-legend">
+        <span>
+          <i className="legend-dot" /> pain by verdict
+        </span>
+        <span>
+          <i className="legend-tick" /> shared evidence
+        </span>
+        <span>
+          <i className="legend-line" /> superseded by newer run
+        </span>
+        <span>
+          <i className="legend-conflict" /> open contradiction
+        </span>
+      </div>
+    </figure>
+  );
+}
+
 export function ConnectedReportPage({
   go,
   reportId,
@@ -1258,6 +1406,12 @@ export function ConnectedReportPage({
   const candidates = report?.report.top5 ?? [];
   const candidate = candidates[candidateIndex] ?? candidates[0];
   const facts = candidate?.evidence?.facts ?? [];
+  const falsifications = candidate?.falsification_criteria ?? [];
+  const conflicts = report?.report.conflicts ?? [];
+  const epistemic = report?.report.epistemic;
+  const knowledge = report?.report.knowledge_graph;
+  const ledgerNodes = (knowledge?.nodes ?? []).slice(0, 18);
+  const ledgerEdges = (knowledge?.edges ?? []).slice(0, 24);
   const prosecutionCitations = citationUrls(candidate?.prosecutor?.citations);
   const defenseCitations = citationUrls(candidate?.defense?.citations);
   return (
@@ -1389,6 +1543,66 @@ export function ConnectedReportPage({
                 </p>
               )}
             </div>
+          </DocumentSection>
+          <DocumentSection figure="02" title="What would prove this wrong">
+            {falsifications.length ? (
+              <ul className="falsification-list">
+                {falsifications.map((criterion, index) => (
+                  <li key={`falsification-${index}`}>
+                    <span>FALSIFICATION CRITERION {index + 1}</span>
+                    {readableText(criterion) ?? ""}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="section-intro">
+                This report predates falsification criteria — its verdict
+                stands on the recorded evidence alone.
+              </p>
+            )}
+            {epistemic &&
+            typeof epistemic.worth_threshold === "number" &&
+            typeof epistemic.evidence_threshold === "number" ? (
+              <p className="section-intro">
+                Judged against worth ≥ {epistemic.worth_threshold} and evidence
+                ≥ {epistemic.evidence_threshold}, recorded before evaluation
+                {epistemic.recorded_at
+                  ? ` on ${displayDate(epistemic.recorded_at)}`
+                  : ""}
+                .
+              </p>
+            ) : null}
+          </DocumentSection>
+          <DocumentSection figure="03" title="Conflict readings">
+            {conflicts.length ? (
+              <div className="conflict-list">
+                {conflicts.map((conflict) => (
+                  <article
+                    className="evidence-row"
+                    key={conflict.id ?? conflict.title ?? "conflict"}
+                  >
+                    <div>
+                      <span>OPEN READING</span>
+                      <Mark tone="warning">
+                        {(conflict.kind ?? "conflict").replace(/_/g, " ").toUpperCase()}
+                      </Mark>
+                    </div>
+                    <h3>{readableText(conflict.title) ?? "Contradictory readings"}</h3>
+                    <p className="section-intro">
+                      {readableText(conflict.summary) ?? ""}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="section-intro">
+                No contradictory readings recorded — nothing in this report
+                disagrees with itself on shared evidence.
+              </p>
+            )}
+          </DocumentSection>
+          <DocumentSection figure="04" title="Knowledge graph">
+            <KnowledgeLedgerFigure nodes={ledgerNodes} edges={ledgerEdges} conflicts={conflicts} />
           </DocumentSection>
         </section>
       )}

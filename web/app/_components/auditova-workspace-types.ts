@@ -76,6 +76,35 @@ export type Run = {
     message: string;
   }>;
 };
+export type ConflictReading = {
+  id?: string;
+  kind?: string;
+  title?: string;
+  summary?: string;
+  pain_ids?: string[];
+  evidence_urls?: string[];
+  status?: string;
+};
+export type KnowledgeGraphNode = {
+  id?: string;
+  kind?: string;
+  label?: string;
+  verdict?: string;
+  score?: number | null;
+  version?: number | null;
+};
+export type KnowledgeGraphEdge = {
+  from?: string;
+  to?: string;
+  kind?: string;
+  count?: number;
+};
+export type KnowledgeGraph = {
+  version?: number;
+  previous_version?: number | null;
+  nodes?: KnowledgeGraphNode[];
+  edges?: KnowledgeGraphEdge[];
+};
 export type Report = {
   id: string;
   caseId: string;
@@ -89,6 +118,8 @@ export type Report = {
       title?: string;
       final_score?: number;
       why_now?: string;
+      decision?: string;
+      falsification_criteria?: string[];
       prosecutor?: { citations?: string[] };
       defense?: { citations?: string[] };
       evidence?: {
@@ -100,6 +131,15 @@ export type Report = {
         }>;
       };
     }>;
+    conflicts?: ConflictReading[];
+    epistemic?: {
+      worth_threshold?: number;
+      evidence_threshold?: number;
+      methodology_version?: string;
+      recorded_at?: string;
+      conflict_count?: number;
+    };
+    knowledge_graph?: KnowledgeGraph;
   };
 };
 export type ComparedReport = {

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from ..config import settings
+from ..epistemic import build_knowledge_ledger, threshold_snapshot
 from ..learning import diff_verdicts, summarize_campaign_signals
 from ..source_capabilities import required_capability_for_source
 from ..source_query_cache import (
@@ -1184,6 +1185,13 @@ class Database:
                 )
                 or 0
             ) + 1
+            # Epistemic loop: knowledge ledger across this case's report
+            # versions, plus the thresholds this run was judged against.
+            report["knowledge_graph"] = build_knowledge_ledger(
+                previous_report,
+                {"top5": report.get("top5", []), "version": version},
+            )
+            run.threshold_snapshot = threshold_snapshot(run.id)
             artifact = ReportArtifact(
                 id=str(uuid4()),
                 case_id=run.case_id,

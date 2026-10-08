@@ -220,6 +220,9 @@ class ResearchRun(Base):
     cancellation_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_code: Mapped[str | None] = mapped_column(String(64))
     error_detail: Mapped[str | None] = mapped_column(String(500))
+    # Epistemic loop: gate thresholds pre-registered for this run (nullable so
+    # older rows stay valid; populated at publish time).
+    threshold_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )

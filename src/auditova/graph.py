@@ -308,8 +308,11 @@ async def run_pipeline(
     case_input: dict[str, Any] | None = None,
     scholarly_cache: ScholarlyCacheRequest | None = None,
 ) -> FinalReport:
+    from .epistemic import detect_conflicts, falsification_criteria, threshold_snapshot
     from .models import RankedPain
 
+    # Pre-register gate thresholds before any evidence is evaluated.
+    preregistered = threshold_snapshot(run_id or "pending")
     app = build_graph()
     final = await app.ainvoke(
         {
@@ -321,13 +324,25 @@ async def run_pipeline(
         }
     )
     top5_raw = (final.get("report", {}).get("top5") or [])[: settings.TOP_RESULTS]
+    preregistered["run_id"] = final.get("run_id", run_id)
+    for ranked in top5_raw:
+        if isinstance(ranked, dict) and not ranked.get("falsification_criteria"):
+            ranked["falsification_criteria"] = falsification_criteria(ranked)
     top5 = [RankedPain(**r) for r in top5_raw]
+    conflicts = detect_conflicts([r for r in top5_raw if isinstance(r, dict)])
+    epistemic = {
+        **preregistered,
+        "conflict_count": len(conflicts),
+        "pains_with_falsification": sum(1 for item in top5 if item.falsification_criteria),
+    }
     report = FinalReport(
         run_id=final.get("run_id", run_id),
         niche=niche,
         top5=top5,
         dropped=final.get("report", {}).get("dropped", []),
         stats={k: v for k, v in final.get("report", {}).items() if k not in ("top5", "dropped")},
+        conflicts=conflicts,
+        epistemic=epistemic,
     )
     if persist:
         FileStore().save_report(report)

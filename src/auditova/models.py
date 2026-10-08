@@ -118,8 +118,23 @@ class RankedPain(BaseModel):
     why_now: str = ""
     decision: str = ""  # Build | Test | Watch | Pass
     overturn_conditions: list[str] = Field(default_factory=list)
+    # Epistemic loop: what would prove this ranked pain wrong, derived from
+    # its own measurements (no model call). Defaults keep old reports valid.
+    falsification_criteria: list[str] = Field(default_factory=list)
     validation: ValidationDesign | None = None
     why_you: str = ""
+
+
+class ConflictReading(BaseModel):
+    """Two readings that cannot both be right. Reported open for a human."""
+
+    id: str = ""
+    kind: str = "wtp_split"  # wtp_split | verdict_split | advocate_inversion
+    title: str = ""
+    summary: str = ""
+    pain_ids: list[str] = Field(default_factory=list)
+    evidence_urls: list[str] = Field(default_factory=list)
+    status: str = "open"
 
 
 class FinalReport(BaseModel):
@@ -129,3 +144,7 @@ class FinalReport(BaseModel):
     top5: list[RankedPain] = Field(default_factory=list)
     dropped: list[dict] = Field(default_factory=list)
     stats: dict = Field(default_factory=dict)
+    # Epistemic loop artefacts (all defaulted so stored reports stay valid).
+    conflicts: list[ConflictReading] = Field(default_factory=list)
+    epistemic: dict = Field(default_factory=dict)
+    knowledge_graph: dict = Field(default_factory=dict)
