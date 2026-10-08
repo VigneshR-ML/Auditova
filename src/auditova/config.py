@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
     JUDGE_MODEL: str = "gpt-4o"
     GATE_MODEL: str = "gpt-4o-mini"
+    # Primary model provider. "groq" is free (no card) and OpenAI-compatible;
+    # "openai" is the paid fallback. The chain in llm.chat_json tries the
+    # primary first, then any other configured provider, then mock output.
+    LLM_PROVIDER: str = "groq"
+    LLM_MAX_ATTEMPTS: int = 3
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
+    GROQ_JUDGE_MODEL: str = "openai/gpt-oss-120b"
+    GROQ_GATE_MODEL: str = "openai/gpt-oss-20b"
     GATE_WORTH_THRESHOLD: float = 0.62
     GATE_EVIDENCE_THRESHOLD: float = 0.45
     TAVILY_API_KEY: str = ""

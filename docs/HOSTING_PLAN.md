@@ -115,7 +115,8 @@ web build secrets.
 | `AUDITOVA_SUPABASE_URL` | Supabase project URL | `gh secret view NEXT_PUBLIC_SUPABASE_URL` |
 | `AUDITOVA_SUPABASE_ANON_KEY` | Client-keyed Supabase calls | `gh secret view NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 | `AUDITOVA_SUPABASE_SERVICE_ROLE_KEY` | Admin Supabase calls | User: Supabase dashboard |
-| `AUDITOVA_OPENAI_API_KEY` | Judge/gate models | Local `.env` |
+| `AUDITOVA_OPENAI_API_KEY` | Judge/gate models (paid fallback) | Local `.env` |
+| `AUDITOVA_GROQ_API_KEY` | Judge/gate models (free primary) | User: console.groq.com (no card) |
 | `AUDITOVA_TAVILY_API_KEY` | Web source | Local `.env` |
 | `AUDITOVA_REDDIT_CLIENT_ID/SECRET/USERNAME/PASSWORD` | Reddit source | Local `.env` |
 | `AUDITOVA_INTERNAL_DISPATCH_SECRET` | Internal dispatch auth | Generate (`openssl rand -hex 32`) |

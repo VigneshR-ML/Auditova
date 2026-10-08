@@ -51,6 +51,16 @@ services:
         value: "1.5"
       - key: BILLING_ENABLED
         value: "false"
+      - key: LLM_PROVIDER
+        value: groq
+      - key: LLM_MAX_ATTEMPTS
+        value: "3"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_JUDGE_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_GATE_MODEL
+        value: openai/gpt-oss-20b
       - key: PADDLE_ENVIRONMENT
         value: sandbox
       - key: SUPABASE_STORAGE_BUCKET
@@ -82,6 +92,8 @@ services:
       - key: ABUSE_HASH_SECRET
         sync: false
       - key: OPENAI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
         sync: false
       - key: TAVILY_API_KEY
         sync: false
