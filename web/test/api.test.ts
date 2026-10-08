@@ -53,8 +53,9 @@ describe("api client", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       const pending = api<{ ok: boolean }>("cases/preflight", { method: "POST", body: "{}" }, true);
+      const assertion = expect(pending).resolves.toEqual({ ok: true });
       await vi.advanceTimersByTimeAsync(10_000);
-      await expect(pending).resolves.toEqual({ ok: true });
+      await assertion;
       expect(fetchMock).toHaveBeenCalledTimes(2);
       const firstKey = new Headers(fetchMock.mock.calls[0][1].headers).get("idempotency-key");
       const secondKey = new Headers(fetchMock.mock.calls[1][1].headers).get("idempotency-key");
@@ -79,10 +80,11 @@ describe("api client", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       const pending = api("cases/preflight", { method: "POST", body: "{}" });
-      await vi.advanceTimersByTimeAsync(10_000);
-      await expect(pending).rejects.toEqual(
+      const assertion = expect(pending).rejects.toEqual(
         new ApiError("SERVICE_UNAVAILABLE", "The research service is unavailable."),
       );
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
