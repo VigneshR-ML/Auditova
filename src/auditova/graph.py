@@ -73,7 +73,8 @@ class CourtState(TypedDict, total=False):
 
 async def _court_one(pain: PainCandidate, gate: GateVerdict | None) -> dict:
     ev = await gather_evidence(pain)
-    pro, con = await asyncio.gather(prosecutor(pain, ev), defense(pain, ev))
+    pro = await prosecutor(pain, ev)
+    con = await defense(pain, ev)
     r = await judge_one(pain, gate, pro, con, ev)
     return r.model_dump()
 
@@ -230,7 +231,7 @@ async def _mine_node(state: CourtState) -> CourtState:
 
 async def _court_node(state: CourtState) -> CourtState:
     vmap = {v.pain_id: v for v in state.get("verdicts", [])}
-    sem = asyncio.Semaphore(5)
+    sem = asyncio.Semaphore(1)
 
     async def one(p: PainCandidate):
         async with sem:

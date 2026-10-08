@@ -154,7 +154,9 @@ async def gate_classify(pain: PainCandidate) -> GateVerdict:
 
 
 async def gate_classify_batch(pains: list[PainCandidate]) -> list[GateVerdict]:
-    sem = asyncio.Semaphore(8)
+    # Groq's free tier is request-rate limited; the LLM module also paces
+    # individual attempts so concurrent callers cannot create a retry burst.
+    sem = asyncio.Semaphore(1)
 
     async def one(p: PainCandidate) -> GateVerdict:
         async with sem:

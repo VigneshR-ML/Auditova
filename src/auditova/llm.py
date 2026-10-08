@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 import httpx
 
@@ -31,6 +32,27 @@ PROVIDER_BASE_URLS = {
 }
 
 _RETRYABLE_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
+_groq_rate_lock: asyncio.Lock | None = None
+_groq_rate_loop: asyncio.AbstractEventLoop | None = None
+_groq_last_request_at = 0.0
+
+
+async def _wait_for_provider_slot(provider: str) -> None:
+    """Keep free-tier Groq requests below its per-minute rate limit."""
+    if provider != "groq":
+        return
+    global _groq_last_request_at, _groq_rate_lock, _groq_rate_loop
+    loop = asyncio.get_running_loop()
+    if _groq_rate_loop is not loop:
+        _groq_rate_loop = loop
+        _groq_rate_lock = asyncio.Lock()
+        _groq_last_request_at = 0.0
+    assert _groq_rate_lock is not None
+    async with _groq_rate_lock:
+        wait = settings.LLM_REQUEST_INTERVAL_SECONDS - (time.monotonic() - _groq_last_request_at)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        _groq_last_request_at = time.monotonic()
 
 
 def _provider_chain() -> list[tuple[str, str]]:
@@ -91,6 +113,7 @@ async def _attempt(
     response: httpx.Response | None = None
     for attempt in range(max(1, settings.LLM_MAX_ATTEMPTS)):
         try:
+            await _wait_for_provider_slot(provider)
             response = await client.post(
                 f"{PROVIDER_BASE_URLS[provider]}/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
