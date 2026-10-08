@@ -46,3 +46,41 @@ async def test_bounded_worker_rejects_invalid_configuration() -> None:
         await worker.run_bounded("export", max_runtime_seconds=0, max_items=1)
     with pytest.raises(ValueError, match="at least one item"):
         await worker.run_bounded("export", max_runtime_seconds=1, max_items=0)
+
+
+async def test_bounded_worker_exits_early_after_consecutive_idle_polls(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path}/idle.db")
+    started = time.monotonic()
+    stats = await worker.run_bounded(
+        "all",
+        max_runtime_seconds=300,
+        max_items=5,
+        poll_seconds=0.01,
+        idle_exit_polls=3,
+    )
+    elapsed = time.monotonic() - started
+    assert stats["idle_polls"] == 3
+    assert stats["research"] == 0 and stats["exports"] == 0
+    assert elapsed < 60
+
+
+async def test_bounded_worker_idle_exit_disabled_by_default(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    monkeypatch.setattr(settings, "DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path}/idle2.db")
+    started = time.monotonic()
+    stats = await worker.run_bounded("all", max_runtime_seconds=0.2, max_items=5, poll_seconds=0.01)
+    elapsed = time.monotonic() - started
+    assert stats["idle_polls"] >= 1
+    assert elapsed >= 0.2
+
+
+async def test_bounded_worker_rejects_negative_idle_exit() -> None:
+    with pytest.raises(ValueError, match="Idle exit"):
+        await worker.run_bounded("all", max_runtime_seconds=1, max_items=1, idle_exit_polls=-1)

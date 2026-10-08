@@ -77,12 +77,13 @@ services (stateless design absorbs this).
 ### B2. Workers on GitHub Actions
 
 - `.github/workflows/research-worker.yml` -- bounded research pass, safety
-  sweep every 3h (`23 */3 * * *`) + `workflow_dispatch` for instant runs.
-  `WORKER_MAX_RUNTIME_SECONDS=240`: idle runs burn the full budget sleeping,
-  so 8 runs/day x ~5 billed min ~= 40 min/day (~1200/mo) + on-demand
-  dispatches stays inside the 2000 free private-repo minutes/month. Watch
-  usage at repo Settings -> Billing; the DB lease (`WORKER_LEASE_SECONDS`)
-  plus serial `concurrency` prevents double-processing.
+  sweep every hour (`23 * * * *`) + `workflow_dispatch` for instant runs.
+  `WORKER_IDLE_EXIT_POLLS=30`: idle sweeps exit after ~1 minute, so 24
+  runs/day cost ~1 hour/day (~1500/mo with overhead) + on-demand dispatches,
+  inside the 2000 free private-repo minutes/month. A run that finds work still
+  uses its full 240s budget to drain the queue. Watch usage at repo Settings
+  -> Billing; the DB lease (`WORKER_LEASE_SECONDS`) plus serial `concurrency`
+  prevents double-processing.
 - `.github/workflows/export-worker.yml` -- bounded export pass,
   `workflow_dispatch` only (no recurring export product yet), results land in
   Supabase Storage which the API polls.
@@ -92,7 +93,7 @@ Dispatch contract (API -> Actions): `POST
 (`{"ref":"main"}`) with a fine-grained PAT scoped to this repo
 (Actions: read + write). The built-in `GITHUB_TOKEN` cannot trigger
 workflows, which is why the PAT exists. Without the PAT the fallback still
-works on the 3-hour sweep alone (degraded: research starts late).
+works on the hourly sweep alone (degraded: research starts within the hour).
 
 ### B3. Pointing the web at the backend
 
@@ -135,7 +136,7 @@ billing goes live.
    ./scripts/verify-production.sh`.
 3. Submit the waitlist from the live site; confirm the row in Supabase.
 4. Create a case; confirm a research run starts (dispatch < 1 min, else the
-   next 3-hour sweep) and minutes accrue sanely.
+   next hourly sweep) and minutes accrue sanely.
 
 ## Guardrails
 

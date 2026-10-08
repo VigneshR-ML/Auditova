@@ -1042,12 +1042,20 @@ export function ConnectedProceedingsPage({
         const next = await api<Run>(`runs/${runId}`);
         if (!active) return;
         setRun(next);
+        setError("");
         if (!new Set(["completed", "failed", "cancelled"]).has(next.status))
           timer = setTimeout(() => {
             void load();
           }, 2_500);
       } catch (requestError) {
-        if (active) setError(apiMessage(requestError));
+        // Keep polling through transient backend blips (cold starts, network
+        // hiccups) instead of freezing the page on stale data. The next
+        // successful poll clears the error.
+        if (!active) return;
+        setError(apiMessage(requestError));
+        timer = setTimeout(() => {
+          void load();
+        }, 5_000);
       }
     }
     void load();

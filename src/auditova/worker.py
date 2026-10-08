@@ -428,11 +428,13 @@ async def _run_bounded_loop(
     max_runtime_seconds: float,
     max_items: int,
     poll_seconds: float,
+    idle_exit_polls: int = 0,
 ) -> dict[str, int]:
     from time import monotonic
 
     deadline = monotonic() + max_runtime_seconds
     processed = {"research": 0, "exports": 0, "idle_polls": 0}
+    consecutive_idle = 0
     while processed["research"] + processed["exports"] < max_items:
         remaining = deadline - monotonic()
         if remaining <= 0:
@@ -450,7 +452,14 @@ async def _run_bounded_loop(
             did_work = True
         if not did_work:
             processed["idle_polls"] += 1
+            consecutive_idle += 1
+            # Empty queues exit early so scheduled sweeps stay cheap; a real
+            # backlog keeps the worker busy until the runtime budget is spent.
+            if 0 < idle_exit_polls <= consecutive_idle:
+                break
             await asyncio.sleep(min(poll_seconds, max(0.0, remaining)))
+        else:
+            consecutive_idle = 0
     return processed
 
 
@@ -467,6 +476,7 @@ async def run_bounded(
     max_runtime_seconds: float | None = None,
     max_items: int | None = None,
     poll_seconds: float | None = None,
+    idle_exit_polls: int | None = None,
 ) -> dict[str, int]:
     normalized_mode = _normalize_worker_mode(mode)
     runtime = (
@@ -476,12 +486,15 @@ async def run_bounded(
     )
     limit = settings.WORKER_MAX_ITEMS_PER_EXECUTION if max_items is None else int(max_items)
     interval = settings.WORKER_POLL_SECONDS if poll_seconds is None else float(poll_seconds)
+    idle_exit = settings.WORKER_IDLE_EXIT_POLLS if idle_exit_polls is None else int(idle_exit_polls)
     if runtime <= 0:
         raise ValueError("Bounded worker runtime must be positive.")
     if limit < 1:
         raise ValueError("Bounded worker executions must allow at least one item.")
     if interval <= 0:
         raise ValueError("Bounded worker poll interval must be positive.")
+    if idle_exit < 0:
+        raise ValueError("Idle exit polls cannot be negative.")
     database = Database()
     await database.initialize()
     try:
@@ -492,6 +505,7 @@ async def run_bounded(
             max_runtime_seconds=runtime,
             max_items=limit,
             poll_seconds=interval,
+            idle_exit_polls=idle_exit,
         )
     finally:
         await database.dispose()

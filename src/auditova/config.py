@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     BILLING_ENABLED: bool = False
     CHECKOUT_PENDING_SECONDS: int = 120
     WORKER_POLL_SECONDS: float = 2.0
+    # Consecutive empty polls before a bounded run exits early (0 disables).
+    # Scheduled Actions sweeps set this so idle checks cost ~1 minute.
+    WORKER_IDLE_EXIT_POLLS: int = 0
     WORKER_RELEASE: str = "research-local"
     WORKER_LEASE_SECONDS: int = 300
     WORKER_HEARTBEAT_SECONDS: int = 15

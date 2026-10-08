@@ -2,18 +2,18 @@ name: research-worker
 
 # Track B worker host (docs/HOSTING_PLAN.md): the bounded research pass runs on
 # GitHub Actions instead of an always-on container. Two triggers:
-#   - schedule: safety sweep every 3 hours (catches anything missed).
+#   - schedule: safety sweep every hour (catches anything missed).
 #   - workflow_dispatch: the API fires this the moment a user creates a case,
 #     so research starts in under a minute (see the dispatch contract in docs).
 #
-# Minute budget: idle runs burn the full WORKER_MAX_RUNTIME_SECONDS sleeping,
-# so it is kept at 240s. 8 scheduled runs/day x ~5 billed min ~= 40 min/day
-# (~1200/mo) plus on-demand dispatches -- comfortably inside the 2000 free
-# private-repo minutes/month. Monitor usage at repo Settings -> Billing.
+# Minute budget: idle runs exit after WORKER_IDLE_EXIT_POLLS empty polls
+# (~1 minute), so 24 hourly sweeps cost ~1 hour/day (~1500/mo with job
+# overhead) plus on-demand dispatches -- inside the 2000 free private-repo
+# minutes/month. Monitor usage at repo Settings -> Billing.
 
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch: {}
 
 permissions:
@@ -45,6 +45,9 @@ jobs:
           WORKER_RELEASE: research-actions
           WORKER_MAX_RUNTIME_SECONDS: "240"
           WORKER_MAX_ITEMS_PER_EXECUTION: "25"
+          # Idle sweeps exit after ~1 minute so the hourly schedule stays
+          # inside the free Actions minutes budget (~24 x 2 min/day).
+          WORKER_IDLE_EXIT_POLLS: "30"
           DATABASE_URL: ${{ secrets.AUDITOVA_DATABASE_URL }}
           SUPABASE_URL: ${{ secrets.AUDITOVA_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.AUDITOVA_SUPABASE_ANON_KEY }}
