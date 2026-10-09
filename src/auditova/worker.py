@@ -305,8 +305,14 @@ class ResearchWorker:
                     run.id, run.lease_token, "LLM_QUOTA_EXHAUSTED", str(exc)
                 ):
                     log.warning("run_failed", run_id=run.id, code="LLM_QUOTA_EXHAUSTED")
-            except Exception:
-                log.exception("run_failed", run_id=run.id, code="INTERNAL_ERROR")
+            except Exception as exc:
+                log.exception(
+                    "run_failed",
+                    run_id=run.id,
+                    code="INTERNAL_ERROR",
+                    error_type=type(exc).__name__,
+                    error=str(exc),
+                )
                 await self.database.fail_run(
                     run.id, run.lease_token, "INTERNAL_ERROR", "Research could not be completed."
                 )
