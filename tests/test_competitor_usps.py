@@ -380,6 +380,23 @@ async def test_judge_sets_decision_validation_and_why_you() -> None:
     assert ranked.overturn_conditions
 
 
+@pytest.mark.asyncio
+async def test_judge_uses_deterministic_scores_when_llm_fails(monkeypatch) -> None:
+    pain = _pain(post_count=3, willingness_to_pay_signal="implicit")
+    pro = DebateArg(pain_id=pain.pain_id, side="prosecutor", claim="Worth it")
+    con = DebateArg(pain_id=pain.pain_id, side="defense", claim="Risky")
+    monkeypatch.setattr("auditova.courtroom.judge.llm.llm_configured", lambda: True)
+
+    async def fail(*args, **kwargs):
+        raise RuntimeError("provider unavailable")
+
+    monkeypatch.setattr("auditova.courtroom.judge.llm.chat_json", fail)
+    ranked = await judge_one(pain, _gate(), pro, con, EvidencePack(pain_id=pain.pain_id))
+
+    assert ranked.score_breakdown["pain_intensity"] == _gate().constraint_scores["severity"] * 10
+    assert ranked.mvp_idea.startswith("Run a paid concierge test")
+
+
 # Row 6 with a real database -----------------------------------------------------
 
 

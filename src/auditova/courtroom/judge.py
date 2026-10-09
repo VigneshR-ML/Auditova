@@ -3,8 +3,11 @@ from __future__ import annotations
 from .. import llm
 from ..config import settings
 from ..decision import decide
+from ..logging_utils import get_logger
 from ..models import DebateArg, EvidencePack, GateVerdict, PainCandidate, RankedPain
 from ..validation_design import design_validation
+
+log = get_logger(__name__)
 
 
 def _evidence_quality(pain: PainCandidate, evidence: EvidencePack) -> float:
@@ -37,9 +40,12 @@ async def judge_one(
         f"CON({con.score_1_10}): {con.claim} SWOT-T={con.swot.threats}\n"
         f"Facts: {[f['url'] for f in evidence.facts[:4]]}"
     )
-    data = (
-        await llm.chat_json(sys, user, model=settings.JUDGE_MODEL) if llm.llm_configured() else {}
-    )
+    data: dict | list = {}
+    if llm.llm_configured():
+        try:
+            data = await llm.chat_json(sys, user, model=settings.JUDGE_MODEL)
+        except Exception as exc:  # noqa: BLE001 - deterministic scores keep the run publishable
+            log.warning("judge_llm_failed_fallback", error=str(exc))
     if not isinstance(data, dict):
         data = {}
     bd = data.get("breakdown", {}) or {}
