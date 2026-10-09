@@ -97,6 +97,10 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+      # Fine-grained GitHub token with Actions: write for immediate worker start.
+      # The hourly GitHub schedule remains the fallback when this is empty.
+      - key: GITHUB_ACTIONS_TOKEN
+        sync: false
       - key: REDDIT_CLIENT_ID
         sync: false
       - key: REDDIT_CLIENT_SECRET

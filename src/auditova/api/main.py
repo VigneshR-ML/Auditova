@@ -24,6 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from ..billing import BillingError, create_checkout_transaction, ensure_checkout_configured
 from ..config import settings
+from ..dispatch import dispatch_research_worker
 from ..logging_utils import get_logger
 from ..security import (
     Principal,
@@ -502,6 +503,8 @@ async def create_case(
     code, response = await database.create_case_and_run(
         principal.user_id, payload.model_dump(mode="json"), idempotency_key, source_plan
     )
+    if response.get("runId"):
+        await dispatch_research_worker()
     return JSONResponse(
         status_code=code, content={"data": response, "requestId": request_id(request)}
     )
@@ -567,6 +570,8 @@ async def refresh_case(
         source_plan,
         refresh_case_id=case_id,
     )
+    if response.get("runId"):
+        await dispatch_research_worker()
     return JSONResponse(
         status_code=code, content={"data": response, "requestId": request_id(request)}
     )

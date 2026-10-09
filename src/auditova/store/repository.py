@@ -2854,6 +2854,15 @@ class Database:
             )
             or 0
         ) + 1
+        previous = await session.scalar(
+            select(RunStage)
+            .where(RunStage.run_id == run.id, RunStage.status == "started")
+            .order_by(RunStage.sequence.desc())
+            .limit(1)
+        )
+        if previous:
+            previous.status = "completed"
+            previous.completed_at = utcnow()
         session.add(
             RunStage(
                 id=str(uuid4()),

@@ -972,3 +972,64 @@ a.lp-card-link:hover, button.lp-card-link:hover { border-color: var(--ink); box-
   .lp-debate-card, .lp-assume, .lp-feature, .lp-coverage-card, .lp-archive-card { padding: 20px 18px 22px; }
   .lp-archive-stats { grid-template-columns: 1fr; }
 }
+
+/* Courtroom report surfaces */
+.courtroom-hearing { display: grid; gap: 18px; }
+.hearing-intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+.hearing-intro > div > span, .hearing-side header span, .hearing-swot span, .hearing-citations > span, .jury-ruling span, .alternative-grid article > span { color: var(--ink-soft); font: 9px var(--mono); letter-spacing: .08em; }
+.hearing-intro h3 { margin: 9px 0 0; font: 400 25px/1.05 var(--display); letter-spacing: -.05em; }
+.hearing-intro > p { max-width: 390px; margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.hearing-side { min-width: 0; min-height: 320px; padding: 18px; background: var(--paper-strong); }
+.hearing-support { border-top: 3px solid var(--green); }
+.hearing-against { border-top: 3px solid var(--red); }
+.hearing-side header, .jury-ruling > div:first-child, .jury-ruling > div:last-child { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.hearing-side header b { display: block; margin-top: 7px; font: 400 24px/1 var(--display); }
+.hearing-claim { min-height: 80px; margin: 20px 0; color: var(--ink); font-size: 14px; line-height: 1.55; }
+.hearing-swot { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+.hearing-swot p { margin: 8px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.45; }
+.hearing-citations { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--line); }
+.hearing-citations a { margin: 8px 8px 0 0; color: var(--blue); display: inline-flex; align-items: center; gap: 4px; font: 9px var(--mono); overflow-wrap: anywhere; }
+.hearing-citations p { margin: 8px 0 0; color: var(--muted); font-size: 11px; }
+.jury-ruling { padding: 18px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper-strong); display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.jury-ruling span { color: var(--shell-muted); }
+.jury-ruling strong { margin-top: 8px; display: block; font: 400 20px/1 var(--display); }
+.jury-ruling p { margin: 10px 0 0; color: var(--shell-muted); font-size: 11px; line-height: 1.5; }
+.judge-scorecard { padding: 15px; border: 1px solid var(--line); background: var(--paper-soft); }
+.judge-scorecard > span { color: var(--ink-soft); font: 9px var(--mono); letter-spacing: .08em; }
+.judge-scorecard > div { margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.judge-scorecard .score-rule { padding: 0; }
+.report-verdict-brief { grid-column: 1 / -1; padding-top: 15px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.report-verdict-brief span, .validation-brief span { color: var(--ink-soft); font: 9px var(--mono); letter-spacing: .08em; }
+.report-verdict-brief p { margin: 8px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.validation-brief { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.validation-brief > div { padding: 14px; border: 1px solid var(--line); background: var(--paper-strong); }
+.validation-brief p { margin: 8px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.market-alternatives { display: grid; gap: 17px; }
+.alternative-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.alternative-grid article { min-width: 0; padding: 15px; border: 1px solid var(--line); background: var(--paper-strong); }
+.alternative-grid h3 { margin: 10px 0 6px; font: 400 18px/1.1 var(--display); overflow-wrap: anywhere; }
+.alternative-grid p { margin: 0; color: var(--ink-soft); font-size: 11px; line-height: 1.5; }
+.alternative-grid a { margin-top: 12px; color: var(--blue); display: inline-flex; align-items: center; gap: 4px; font: 9px var(--mono); }
+
+@media (max-width: 720px) {
+  .hearing-intro, .jury-ruling { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  .hearing-side { min-height: 0; padding: 15px; }
+  .hearing-claim { min-height: 0; }
+  .hearing-swot, .alternative-grid, .report-verdict-brief, .validation-brief { grid-template-columns: 1fr; }
+  .judge-scorecard > div { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 540px) {
+  .report-header { padding-left: 16px; padding-right: 16px; }
+  .report-document { padding-left: 16px; padding-right: 16px; }
+  .report-candidate-tabs button { min-width: 150px; }
+  .report-verdict { grid-template-columns: 1fr; gap: 16px; }
+  .verdict-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+}
+
+/* Prevent long evidence, URLs, and control groups from creating horizontal page overflow. */
+.app-main, .app-page, .report-page, .report-document, .document-section, .app-page-header { min-width: 0; }
+.app-main { overflow-x: hidden; }
+.report-actions { flex-wrap: wrap; }
+.report-actions .button { max-width: 100%; }
+.evidence-row h3, .section-intro, .hearing-claim, .jury-ruling p, .report-verdict-brief p { overflow-wrap: anywhere; }

@@ -137,7 +137,7 @@ async def test_production_worker_runs_only_enabled_mixed_sources(
             # GitHub is policy-approved with a live collector, so production keeps it.
             return ["openalex", "reddit", "github"]
 
-        async def transition_run(self, *args):
+        async def transition_run(self, *args, **kwargs):
             return None
 
         async def get_case(self, owner_id: str, case_id: str):

@@ -115,14 +115,55 @@ export type Report = {
   report: {
     niche?: string;
     top5?: Array<{
+      pain?: {
+        title?: string;
+        description?: string;
+        post_count?: number;
+        unique_authors?: number;
+        willingness_to_pay_signal?: string;
+        current_solutions_mentioned?: string[];
+        evidence_urls?: string[];
+      };
       title?: string;
       final_score?: number;
       why_now?: string;
+      why_you?: string;
+      mvp_idea?: string;
+      icp?: string;
       decision?: string;
+      score_breakdown?: Record<string, number>;
+      validation?: {
+        hypothesis?: string;
+        riskiest_unknown?: string;
+        audience?: string;
+        method?: string;
+        success_threshold?: string;
+        response_window_days?: number;
+        target_count?: number;
+      };
       falsification_criteria?: string[];
-      prosecutor?: { citations?: string[] };
-      defense?: { citations?: string[] };
+      prosecutor?: {
+        claim?: string;
+        citations?: string[];
+        score_1_10?: number;
+        swot?: { strengths?: string[]; weaknesses?: string[]; opportunities?: string[]; threats?: string[] };
+      };
+      defense?: {
+        claim?: string;
+        citations?: string[];
+        score_1_10?: number;
+        swot?: { strengths?: string[]; weaknesses?: string[]; opportunities?: string[]; threats?: string[] };
+      };
+      jev?: {
+        choice?: string;
+        p?: number;
+        confidence?: number;
+        reasons?: string[];
+        constraint_scores?: Record<string, number>;
+      };
       evidence?: {
+        competitors?: Array<{ name?: string; note?: string; proof?: string; url?: string }>;
+        pricing?: Array<{ note?: string; url?: string }>;
         facts?: Array<{
           claim?: string;
           title?: string;

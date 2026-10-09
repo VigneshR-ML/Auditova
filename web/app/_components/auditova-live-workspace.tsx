@@ -1368,6 +1368,91 @@ function KnowledgeLedgerFigure({
   );
 }
 
+function CourtroomHearing({ candidate }: { candidate: NonNullable<Report["report"]["top5"]>[number] }) {
+  const prosecutor = candidate.prosecutor;
+  const defense = candidate.defense;
+  const gate = candidate.jev;
+  const renderArgument = (
+    label: string,
+    tone: "support" | "against",
+    argument: typeof prosecutor,
+  ) => {
+    const citations = Array.from(citationUrls(argument?.citations));
+    const swot = argument?.swot;
+    return (
+      <article className={`hearing-side hearing-${tone}`}>
+        <header>
+          <div>
+            <span>{label}</span>
+            <b>{argument?.score_1_10?.toFixed(1) ?? "—"}/10</b>
+          </div>
+          <Mark tone={tone}>{label === "PROSECUTION" ? "SUPPORTS" : "CHALLENGES"}</Mark>
+        </header>
+        <p className="hearing-claim">
+          {readableText(argument?.claim) ?? "This side could not form a provider-backed argument; the deterministic fallback was used."}
+        </p>
+        <div className="hearing-swot">
+          <div>
+            <span>WHAT THIS SIDE ADMITS</span>
+            {(swot?.strengths ?? []).slice(0, 2).map((item) => <p key={item}>{item}</p>)}
+            {!swot?.strengths?.length && <p>Nothing recorded.</p>}
+          </div>
+          <div>
+            <span>WHAT IT LEAVES OPEN</span>
+            {(swot?.weaknesses ?? swot?.threats ?? []).slice(0, 2).map((item) => <p key={item}>{item}</p>)}
+            {!swot?.weaknesses?.length && !swot?.threats?.length && <p>Nothing recorded.</p>}
+          </div>
+        </div>
+        <div className="hearing-citations">
+          <span>EVIDENCE CITED BY THIS SIDE</span>
+          {citations.length ? citations.slice(0, 4).map((href) => {
+            const source = externalSource(href);
+            return source ? <a key={href} href={source.href} target="_blank" rel="noopener noreferrer">{source.hostname}<ExternalLink size={12} /></a> : null;
+          }) : <p>No linked exhibit.</p>}
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="courtroom-hearing">
+      <div className="hearing-intro">
+        <div>
+          <span>THE HEARING</span>
+          <h3>Same exhibits. Opposing readings.</h3>
+        </div>
+        <p>Every claim below is tied to the evidence packet. The jury does not hide disagreement behind one blended score.</p>
+      </div>
+      <div className="argument-columns">
+        {renderArgument("PROSECUTION", "support", prosecutor)}
+        {renderArgument("DEFENSE", "against", defense)}
+      </div>
+      <div className="jury-ruling">
+        <div>
+          <span>JURY / WORTH GATE</span>
+          <strong>{(gate?.choice ?? "unrecorded").replaceAll("_", " ").toUpperCase()}</strong>
+          <p>{gate?.reasons?.[0] ?? "The gate used the recorded evidence and deterministic constraints."}</p>
+        </div>
+        <div>
+          <span>JUDGE / DECISION</span>
+          <strong>{candidate.decision ?? "WATCH"}</strong>
+          <p>{candidate.why_you ?? candidate.why_now ?? "No additional ruling was recorded."}</p>
+        </div>
+      </div>
+      {candidate.score_breakdown && Object.keys(candidate.score_breakdown).length ? (
+        <div className="judge-scorecard">
+          <span>JUDGE SCORECARD</span>
+          <div>
+            {Object.entries(candidate.score_breakdown).map(([label, value]) => (
+              <ScoreRule key={label} label={label.replaceAll("_", " ").toUpperCase()} value={Math.round(value * 10) / 10} description="Recorded from the evidence packet." />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ConnectedReportPage({
   go,
   reportId,
@@ -1413,6 +1498,7 @@ export function ConnectedReportPage({
   );
   const candidates = report?.report.top5 ?? [];
   const candidate = candidates[candidateIndex] ?? candidates[0];
+  const candidateTitle = candidate?.pain?.title ?? candidate?.title;
   const facts = candidate?.evidence?.facts ?? [];
   const falsifications = candidate?.falsification_criteria ?? [];
   const conflicts = report?.report.conflicts ?? [];
@@ -1428,7 +1514,7 @@ export function ConnectedReportPage({
         <div>
           <span>IMMUTABLE REPORT / V{report?.version ?? "..."}</span>
           <h1>
-            {candidate?.title ?? report?.report.niche ?? "Loading report"}
+             {candidateTitle ?? report?.report.niche ?? "Loading report"}
           </h1>
           <p>
             FRESH UNTIL {report ? displayDate(report.freshUntil) : "..."} ·
@@ -1465,7 +1551,7 @@ export function ConnectedReportPage({
                   onClick={() => setCandidateIndex(index)}
                 >
                   <span>#{index + 1}</span>
-                  {item.title ?? `Opportunity ${index + 1}`}
+                   {item.pain?.title ?? item.title ?? `Opportunity ${index + 1}`}
                 </button>
               ))}
             </nav>
@@ -1496,6 +1582,11 @@ export function ConnectedReportPage({
               <span>VERIFIED EXHIBITS</span>
               <b>{report.summary.evidenceCount}</b>
               <small>REPORT VERSION IS IMMUTABLE</small>
+            </div>
+            <div className="report-verdict-brief">
+              <div><span>RECOMMENDED WEDGE</span><p>{candidate?.mvp_idea ?? "No MVP direction recorded."}</p></div>
+              <div><span>PRIMARY ICP</span><p>{candidate?.icp ?? "No ICP recorded."}</p></div>
+              <div><span>WHY THIS CAN WIN</span><p>{candidate?.why_you ?? "No differentiation claim recorded."}</p></div>
             </div>
           </section>
           <DocumentSection figure="01" title="Evidence record">
@@ -1552,7 +1643,41 @@ export function ConnectedReportPage({
               )}
             </div>
           </DocumentSection>
-          <DocumentSection figure="02" title="What would prove this wrong">
+          {candidate && (
+            <DocumentSection figure="02" title="Courtroom hearing">
+              <CourtroomHearing candidate={candidate} />
+            </DocumentSection>
+          )}
+          <DocumentSection figure="03" title="Market alternatives">
+            <div className="market-alternatives">
+              <p className="section-intro">Alternatives are taken from the observed evidence packet. Prices are shown only when a source actually reported them.</p>
+              {(candidate?.evidence?.competitors ?? []).length ? (
+                <div className="alternative-grid">
+                  {(candidate?.evidence?.competitors ?? []).map((competitor, index) => (
+                    <article key={`${competitor.name ?? "alternative"}-${index}`}>
+                      <span>ALTERNATIVE {String(index + 1).padStart(2, "0")}</span>
+                      <h3>{competitor.name ?? "Unnamed workaround"}</h3>
+                      <p>{competitor.note ?? competitor.proof ?? "Mentioned in the evidence packet."}</p>
+                      {externalSource(competitor.url) && <a href={competitor.url} target="_blank" rel="noopener noreferrer">Open source <ExternalLink size={12} /></a>}
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="section-intro">No named alternatives were found. Treat the competitive landscape as an open unknown, not proof of low competition.</p>}
+            </div>
+          </DocumentSection>
+          <DocumentSection figure="04" title="Validation plan">
+            {candidate?.validation ? (
+              <div className="validation-brief">
+                <div><span>HYPOTHESIS</span><p>{candidate.validation.hypothesis}</p></div>
+                <div><span>RISKIEST UNKNOWN</span><p>{candidate.validation.riskiest_unknown}</p></div>
+                <div><span>METHOD</span><p>{candidate.validation.method}</p></div>
+                <div><span>SUCCESS THRESHOLD</span><p>{candidate.validation.success_threshold}</p></div>
+                <div><span>AUDIENCE</span><p>{candidate.validation.audience}</p></div>
+                <div><span>WINDOW</span><p>{candidate.validation.target_count ?? "—"} responses in {candidate.validation.response_window_days ?? "—"} days</p></div>
+              </div>
+            ) : <p className="section-intro">No preregistered validation plan was attached to this report.</p>}
+          </DocumentSection>
+          <DocumentSection figure="05" title="What would prove this wrong">
             {falsifications.length ? (
               <ul className="falsification-list">
                 {falsifications.map((criterion, index) => (
@@ -1581,7 +1706,7 @@ export function ConnectedReportPage({
               </p>
             ) : null}
           </DocumentSection>
-          <DocumentSection figure="03" title="Conflict readings">
+          <DocumentSection figure="06" title="Conflict readings">
             {conflicts.length ? (
               <div className="conflict-list">
                 {conflicts.map((conflict) => (
@@ -1609,7 +1734,7 @@ export function ConnectedReportPage({
               </p>
             )}
           </DocumentSection>
-          <DocumentSection figure="04" title="Knowledge graph">
+          <DocumentSection figure="07" title="Knowledge graph">
             <KnowledgeLedgerFigure nodes={ledgerNodes} edges={ledgerEdges} conflicts={conflicts} />
           </DocumentSection>
         </section>

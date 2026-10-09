@@ -231,7 +231,9 @@ async def _mine_node(state: CourtState) -> CourtState:
 
 async def _court_node(state: CourtState) -> CourtState:
     vmap = {v.pain_id: v for v in state.get("verdicts", [])}
-    sem = asyncio.Semaphore(1)
+    # Evidence retrieval is I/O-bound and the LLM module already serializes
+    # Groq request starts, so candidates can gather evidence concurrently.
+    sem = asyncio.Semaphore(4)
 
     async def one(p: PainCandidate):
         async with sem:

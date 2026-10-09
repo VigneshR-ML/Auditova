@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     GATE_WORTH_THRESHOLD: float = 0.62
     GATE_EVIDENCE_THRESHOLD: float = 0.45
     TAVILY_API_KEY: str = ""
+    GITHUB_ACTIONS_TOKEN: str = ""
+    GITHUB_REPOSITORY: str = "VigneshR-ML/Auditova"
+    GITHUB_RESEARCH_WORKFLOW: str = "research-worker.yml"
+    GITHUB_WORKFLOW_REF: str = "main"
     DATABASE_URL: str = "sqlite+aiosqlite:///./auditova.db"
     DATA_DIR: str = "./data"
     LOG_LEVEL: str = "INFO"

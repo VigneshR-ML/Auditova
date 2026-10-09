@@ -203,6 +203,10 @@ class ResearchWorker:
                             scholarly_cache=cache_request,
                         )
                     ).model_dump(mode="json")
+                    contacted = list(report.get("stats", {}).get("sources_contacted", selected))
+                    coverage_status = (
+                        "complete" if set(selected).issubset(set(contacted)) else "partial"
+                    )
                     await self.database.transition_run(
                         run.id,
                         run.lease_token,
@@ -223,12 +227,13 @@ class ResearchWorker:
                         "judging",
                         "publishing",
                         "Auditing citations and publishing the report.",
+                        coverage={"status": coverage_status, "sources": contacted},
                     )
                     audit_bps = citation_audit(report)
                     source_manifest = {
                         "sources": run.source_plan,
-                        "contacted": report.get("stats", {}).get("sources_contacted", selected),
-                        "coverage": "partial",
+                        "contacted": contacted,
+                        "coverage": coverage_status,
                     }
                     model_manifest = {
                         "workerRelease": settings.WORKER_RELEASE,
