@@ -1215,6 +1215,9 @@ class Database:
                 citation_audit_bps=citation_audit_bps,
             )
             session.add(artifact)
+            # PostgreSQL enforces the case -> report foreign key immediately;
+            # flush the artifact before pointing the case at its new report.
+            await session.flush()
             case.latest_report_id = artifact.id
             case.updated_at = utcnow()
             run.artifact_id = artifact.id
