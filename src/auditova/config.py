@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     # primary first, then any other configured provider, then mock output.
     LLM_PROVIDER: str = "groq"
     LLM_MAX_ATTEMPTS: int = 3
+    GROQ_MAX_ATTEMPTS: int = 3
     LLM_REQUEST_INTERVAL_SECONDS: float = 2.1
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-20b"

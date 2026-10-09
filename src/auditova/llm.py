@@ -111,7 +111,8 @@ async def _attempt(
     model = _model_for(provider, requested_model)
     last_error: Exception | None = None
     response: httpx.Response | None = None
-    for attempt in range(max(1, settings.LLM_MAX_ATTEMPTS)):
+    max_attempts = settings.GROQ_MAX_ATTEMPTS if provider == "groq" else settings.LLM_MAX_ATTEMPTS
+    for attempt in range(max(1, max_attempts)):
         try:
             await _wait_for_provider_slot(provider)
             response = await client.post(
@@ -149,7 +150,7 @@ async def _attempt(
             raise
         except (httpx.HTTPError, TimeoutError, ConnectionError, ValueError, KeyError) as exc:
             last_error = exc
-        if attempt < settings.LLM_MAX_ATTEMPTS - 1:
+        if attempt < max_attempts - 1:
             await asyncio.sleep(_retry_delay(response, attempt) if response is not None else 1.0)
     raise last_error or RuntimeError(f"{provider} returned no usable response")
 

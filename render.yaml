@@ -55,6 +55,8 @@ services:
         value: groq
       - key: LLM_MAX_ATTEMPTS
         value: "3"
+      - key: GROQ_MAX_ATTEMPTS
+        value: "1"
       - key: GROQ_MODEL
         value: openai/gpt-oss-20b
       - key: GROQ_JUDGE_MODEL
