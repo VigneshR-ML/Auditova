@@ -312,6 +312,13 @@ async def test_health_status_tracks_database_health() -> None:
 
 
 @pytest.mark.asyncio
+async def test_livez_does_not_require_database() -> None:
+    response = await api_main.livez(request())
+
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_failed_export_is_requeued_and_claim_rejects_owner_mismatch(
     database: Database,
 ) -> None:

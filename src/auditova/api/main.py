@@ -442,6 +442,20 @@ async def health(request: Request, database: Database = Depends(database_for)) -
     )
 
 
+@app.get("/livez")
+async def livez(request: Request) -> Response:
+    """Process liveness probe that does not depend on the remote database."""
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={
+            "ok": True,
+            "service": "auditova",
+            "version": "1.0.0",
+            "requestId": request_id(request),
+        },
+    )
+
+
 @app.get("/v1/billing/entitlement")
 async def entitlement(
     request: Request,

@@ -264,7 +264,7 @@ class Database:
     async def healthcheck(self) -> bool:
         try:
             async with self.sessions() as session:
-                await session.scalar(select(func.count(Profile.user_id)))
+                await session.scalar(select(1))
             return True
         except SQLAlchemyError:
             return False
