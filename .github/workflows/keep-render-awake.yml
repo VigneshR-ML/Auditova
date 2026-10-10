@@ -1,0 +1,17 @@
+name: Keep Render API awake
+
+on:
+  schedule:
+    # The largest gap is 14 minutes, which stays below Render Free's idle window.
+    - cron: "*/14 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping API liveness endpoint
+        run: >-
+          curl --fail --silent --show-error --max-time 30
+          https://auditova-api.onrender.com/livez
