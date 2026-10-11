@@ -22,6 +22,22 @@ from .models import PainCandidate
 
 log = get_logger(__name__)
 
+
+def _effective_domain(url: str) -> str | None:
+    try:
+        h = urlparse(url).hostname
+    except ValueError:
+        return None
+    if not h:
+        return None
+    h = h.lower().rstrip(".")
+    parts = h.split(".")
+    if len(parts) < 2:
+        return h
+    if len(parts) >= 3 and parts[-2] in ("co", "com", "org", "net", "gov", "edu", "ac", "io") and len(parts[-1]) == 2:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
 SOURCE_WEIGHTS = {
     "github": 3.0,
     "github_issues": 3.0,
@@ -157,12 +173,9 @@ def _count_independent_sources(pain: PainCandidate) -> int:
         if not _is_usable_evidence_url(url):
             continue
         if source_hint == "gdelt":
-            try:
-                publisher = urlparse(url).hostname
-            except ValueError:
-                publisher = None
+            publisher = _effective_domain(url)
             if publisher:
-                sources.add(f"gdelt:{publisher.lower()}")
+                sources.add(f"gdelt:{publisher}")
                 continue
         if "github.com" in url:
             sources.add("github")
