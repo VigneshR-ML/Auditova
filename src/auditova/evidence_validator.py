@@ -168,11 +168,19 @@ def _count_evidence_links(pain: PainCandidate) -> int:
     for url in pain.evidence_urls:
         if not _is_usable_evidence_url(url):
             continue
+        canon = _canonicalize_identifier(url)
+        if canon:
+            urls.add(canon)
+            continue
         norm = _normalize_url(url)
         if norm:
             urls.add(norm)
     for fact in pain.evidence_dates:
         if not _is_usable_evidence_url(fact):
+            continue
+        canon = _canonicalize_identifier(fact)
+        if canon:
+            urls.add(canon)
             continue
         norm = _normalize_url(fact)
         if norm:
@@ -237,6 +245,32 @@ def _count_independent_sources(pain: PainCandidate) -> int:
     return len(sources)
 
 
+def _canonicalize_identifier(url: str) -> str | None:
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
+    h = parsed.hostname or ""
+    if "doi.org" in h:
+        path = parsed.path.strip("/")
+        if path:
+            return f"doi:{path}"
+    if "github.com" in h:
+        parts = [p for p in parsed.path.strip("/").split("/") if p]
+        if len(parts) >= 2:
+            return f"github:{parts[0]}/{parts[1]}"
+    if "arxiv.org" in h:
+        path = parsed.path
+        m = re.search(r"(\d{4}\.\d{4,5}(v\d+)?)", path)
+        if m:
+            return f"arxiv:{m.group(1)}"
+    if "clinicaltrials.gov" in h:
+        m = re.search(r"NCT\d+", parsed.path.upper())
+        if m:
+            return f"nct:{m.group(0)}"
+    return None
+
+
 def _count_independent_domains(pain: PainCandidate) -> int:
     domains = set()
     for url in pain.evidence_urls:
@@ -268,9 +302,11 @@ def _compute_evidence_score(pain: PainCandidate) -> float:
     domain_score = min(10.0, max(0, domains - sources) * 2.0) if domains >= sources else 0.0
     weight_score = min(20.0, weight * 5.0 + credibility_boost)
     recency_score = 2.0 if pain.evidence_dates else 0.0
+    # recurrence signal: multiple independent domains or sources over time
+    recurrence_score = min(3.0, (domains + sources) * 0.25)
     wtp_map = {"explicit": 25.0, "implicit": 15.0, "none": 0.0}
     wtp_score = wtp_map.get(pain.willingness_to_pay_signal, 0.0)
-    return link_score + source_score + domain_score + weight_score + recency_score + wtp_score
+    return link_score + source_score + domain_score + weight_score + recency_score + recurrence_score + wtp_score
 
 
 def _source_policy(pain: PainCandidate) -> tuple[str, dict[str, int]]:
