@@ -211,7 +211,8 @@ def _compute_evidence_score(pain: PainCandidate) -> float:
     link_score = min(40.0, links * 10.0)
     source_score = min(30.0, sources * 15.0)
     weight_score = min(20.0, weight * 5.0)
-    wtp_score = 10.0 if pain.willingness_to_pay_signal != "none" else 0.0
+    wtp_map = {"explicit": 25.0, "implicit": 15.0, "none": 0.0}
+    wtp_score = wtp_map.get(pain.willingness_to_pay_signal, 0.0)
     return link_score + source_score + weight_score + wtp_score
 
 
