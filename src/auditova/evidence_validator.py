@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 
 from .config import settings
 from .logging_utils import get_logger
@@ -38,6 +38,28 @@ def _effective_domain(url: str) -> str | None:
         return ".".join(parts[-3:])
     return ".".join(parts[-2:])
 
+
+TRACKER_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid", "mc_cid", "mc_eid", "ref", "ref_src"}
+
+
+def _normalize_url(url: str) -> str | None:
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return None
+    if not parsed.scheme or not parsed.netloc:
+        return None
+    scheme = parsed.scheme.lower()
+    netloc = parsed.netloc.lower()
+    # strip userinfo/port if default? keep minimal
+    path = parsed.path or "/"
+    # remove common tracking params
+    query = parse_qsl(parsed.query, keep_blank_values=False)
+    query = [(k, v) for k, v in query if k.lower() not in TRACKER_PARAMS]
+    query_str = urlencode(query, doseq=True)
+    fragment = ""  # drop fragments
+    return urlunparse((scheme, netloc, path, "", query_str, fragment))
+
 SOURCE_WEIGHTS = {
     "github": 3.0,
     "github_issues": 3.0,
@@ -56,13 +78,6 @@ SOURCE_WEIGHTS = {
     "cordis": 1.5,
 }
 
-SOURCE_TYPE_THRESHOLDS = {
-    "scholarly": 2,
-    "official": 1,
-    "community": 3,
-    "social": 3,
-    "news": 2,
-}
 
 SOURCE_TYPE_MAP = {
     "openalex": "scholarly",
@@ -111,8 +126,8 @@ def _is_usable_evidence_url(value: Any) -> bool:
 # A scholarly record commonly has a publisher record plus one open-access
 # record, while community and social claims need broader corroboration.
 SOURCE_POLICIES = {
-    "scholarly": {"links": 2, "sources": 1, "score": 45},
-    "official": {"links": 1, "sources": 1, "score": 30},
+    "scholarly": {"links": 2, "sources": 1, "score": 47},
+    "official": {"links": 1, "sources": 1, "score": 32},
     "community": {"links": 3, "sources": 2, "score": 60},
     "social": {"links": 3, "sources": 2, "score": 60},
     "news": {"links": 2, "sources": 2, "score": 60},
@@ -129,7 +144,6 @@ KILL_CRITERIA = {
     "low_evidence_score": "Pain evidence quality below threshold",
     "no_wtp_signal": "No willingness-to-pay signal detected",
     "off_niche": "Pain is unrelated to the stated niche",
-    "no_recurrence": "Pain does not recur across sources",
 }
 
 
@@ -152,11 +166,17 @@ def _extract_source(pain: PainCandidate) -> str:
 def _count_evidence_links(pain: PainCandidate) -> int:
     urls = set()
     for url in pain.evidence_urls:
-        if _is_usable_evidence_url(url):
-            urls.add(url)
+        if not _is_usable_evidence_url(url):
+            continue
+        norm = _normalize_url(url)
+        if norm:
+            urls.add(norm)
     for fact in pain.evidence_dates:
-        if _is_usable_evidence_url(fact):
-            urls.add(fact)
+        if not _is_usable_evidence_url(fact):
+            continue
+        norm = _normalize_url(fact)
+        if norm:
+            urls.add(norm)
     return len(urls)
 
 
@@ -217,16 +237,40 @@ def _count_independent_sources(pain: PainCandidate) -> int:
     return len(sources)
 
 
+def _count_independent_domains(pain: PainCandidate) -> int:
+    domains = set()
+    for url in pain.evidence_urls:
+        if _is_usable_evidence_url(url):
+            d = _effective_domain(url)
+            if d:
+                domains.add(d)
+    for fact in pain.evidence_dates:
+        if _is_usable_evidence_url(fact):
+            d = _effective_domain(fact)
+            if d:
+                domains.add(d)
+    return len(domains)
+
+
 def _compute_evidence_score(pain: PainCandidate) -> float:
     links = _count_evidence_links(pain)
     sources = _count_independent_sources(pain)
+    domains = _count_independent_domains(pain)
     weight = SOURCE_WEIGHTS.get(_extract_source(pain), 1.0)
+    source_type, _ = _source_policy(pain)
+    credibility_boost = 0.0
+    if source_type == "official":
+        credibility_boost = 2.0
+    elif source_type == "scholarly":
+        credibility_boost = 1.5
     link_score = min(40.0, links * 10.0)
     source_score = min(30.0, sources * 15.0)
-    weight_score = min(20.0, weight * 5.0)
+    domain_score = min(10.0, max(0, domains - sources) * 2.0) if domains >= sources else 0.0
+    weight_score = min(20.0, weight * 5.0 + credibility_boost)
+    recency_score = 2.0 if pain.evidence_dates else 0.0
     wtp_map = {"explicit": 25.0, "implicit": 15.0, "none": 0.0}
     wtp_score = wtp_map.get(pain.willingness_to_pay_signal, 0.0)
-    return link_score + source_score + weight_score + wtp_score
+    return link_score + source_score + domain_score + weight_score + recency_score + wtp_score
 
 
 def _source_policy(pain: PainCandidate) -> tuple[str, dict[str, int]]:
