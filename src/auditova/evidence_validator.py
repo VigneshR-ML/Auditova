@@ -350,8 +350,11 @@ def should_kill(pain: PainCandidate, niche: str = "") -> tuple[bool, str]:
     sources = _count_independent_sources(pain)
     if links == 0:
         return True, "no_evidence"
-    if sources == 1 and links < 2:
+    if sources < 2 and links < 2:
         return True, "single_source"
+    if sources == 1 and links >= 2:
+        # borderline - don't kill; policy may still fail on sources
+        pass
     if pain.relevance_score < settings.RELEVANCE_MIN:
         return True, "off_niche"
     if pain.willingness_to_pay_signal == "none" and pain.signal_strength < 0.3:
