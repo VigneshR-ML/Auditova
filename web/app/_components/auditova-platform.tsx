@@ -16,6 +16,7 @@ import {
   ShowcasePage,
   SourcesPage,
 } from "./auditova-public";
+import { LandingEmbed } from "./auditova-landing-embed";
 import { LandingPage } from "./auditova-landing";
 import { AppShell } from "./auditova-workspace-shell";
 import {
@@ -201,6 +202,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   }
 
   function renderPublic() {
+    if (view === "landing") return <LandingEmbed go={go} />;
     if (view === "sign-in" || view === "sign-up") {
       return <AuthPage go={go} mode={view} />;
     }

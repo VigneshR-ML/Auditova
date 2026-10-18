@@ -28,7 +28,29 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const sharedHeaders = securityHeaders.filter(
+      (header) =>
+        header.key !== "X-Frame-Options" &&
+        header.key !== "Content-Security-Policy",
+    );
+    return [
+      { source: "/((?!landing-template/).*)", headers: securityHeaders },
+      {
+        source: "/landing-template/:path*",
+        headers: [
+          ...sharedHeaders,
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'; " +
+              `img-src 'self' data: https:; object-src 'none'; script-src ${scriptSource}; ` +
+              "style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co " +
+              "https://*.posthog.com https://*.sentry.io;",
+          },
+        ],
+      },
+    ];
   },
   turbopack: {
     root: process.cwd(),
