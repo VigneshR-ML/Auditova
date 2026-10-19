@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowed } from "@/app/api/public/[...path]/route";
-import { safeNext } from "@/app/auth/callback/route";
+import { allowed, safeNext } from "@/lib/route-guards";
 
 describe("public proxy allowlist", () => {
   it("allows only the public waitlist and showcase collection method pairs", () => {

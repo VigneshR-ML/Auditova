@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { allowed } from "@/lib/route-guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +14,6 @@ function apiUrl(path: string[]) {
   return `${base.replace(/\/$/, "")}/v1/public/${path.map(encodeURIComponent).join("/")}`;
 }
 
-export function allowed(path: string[], method: string) {
-  if (path.length === 1 && path[0] === "waitlist" && method === "POST") return true;
-  if (path.length === 1 && path[0] === "showcase" && method === "GET") return true;
-  if (path.length === 2 && path[0] === "validation" && method === "GET") return true;
-  if (path.length === 2 && path[0] === "showcase" && method === "GET") return true;
-  return path.length === 3 && path[0] === "validation" && path[2] === "responses" && method === "POST";
-}
 
 function hasOversizedContentLength(request: NextRequest) {
   const length = request.headers.get("content-length");

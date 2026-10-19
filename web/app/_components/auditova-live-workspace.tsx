@@ -616,7 +616,9 @@ export function ConnectedDocketPage({
           </Button>
         }
       />
-      <section className="docket-strip">
+      <div className="docket-workbench">
+      <aside className="docket-strip" aria-label="Docket summary">
+        <span className="docket-summary-label">AT A GLANCE</span>
         <div>
           <span>OPEN CASES</span>
           <b>{cases.filter((item) => !item.latestReport).length}</b>
@@ -639,14 +641,17 @@ export function ConnectedDocketPage({
         <Button tone="quiet" onClick={() => go("usage")}>
           View usage <ArrowRight size={14} />
         </Button>
-      </section>
+      </aside>
+      <div className="docket-register">
       <section className="docket-controls">
+        <span className="docket-register-label">CASE REGISTER <b>{filtered.length}</b></span>
         <label className="control-search">
           <Search size={16} />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search private cases"
+            aria-label="Search private cases"
           />
         </label>
       </section>
@@ -658,17 +663,7 @@ export function ConnectedDocketPage({
       {loading ? (
         <p className="section-intro">Loading your private docket...</p>
       ) : (
-        <section className="docket-table">
-          <div className="docket-head">
-            <span>CASE</span>
-            <span>VERDICT</span>
-            <span>OPPORTUNITY</span>
-            <span>CONFIDENCE</span>
-            <span>EVIDENCE</span>
-            <span>COVERAGE</span>
-            <span>UPDATED</span>
-            <span />
-          </div>
+        <section className="docket-table" aria-label="Private case register">
           {filtered.length ? (
             filtered.map((item) => {
               const summary = item.latestReport?.summary;
@@ -685,23 +680,20 @@ export function ConnectedDocketPage({
                   <div className="case-title-cell">
                     <span>CASE / {item.id.slice(0, 8).toUpperCase()}</span>
                     <strong>{item.title}</strong>
+                    <span className="case-record-meta">
+                      <Mark tone={item.latestReport ? "support" : "warning"}>{item.latestReport ? "REPORTED" : "DRAFT"}</Mark>
+                      <span>{summary?.evidenceCount ?? "—"} evidence items</span>
+                      <span>Updated {displayDate(item.updatedAt)}</span>
+                    </span>
                     {!item.latestReport && (
                       <small>RESEARCH NOT YET PUBLISHED</small>
                     )}
                   </div>
-                  <VerdictBadge verdict={asVerdict(summary?.verdict)} small />
-                  <span className="docket-score">
-                    {summary?.opportunity ?? "—"}
-                    {summary && <small>/100</small>}
+                  <span className="case-measures">
+                    <span className="case-verdict"><small>Verdict</small>{summary ? <VerdictBadge verdict={asVerdict(summary.verdict)} small /> : <span>Pending</span>}</span>
+                    <span className="docket-score"><small>Opportunity</small><b>{summary?.opportunity ?? "—"}{summary && <small>/100</small>}</b></span>
+                    <span className="docket-confidence"><small>Confidence</small><b>{summary ? `${summary.confidence}%` : "—"}</b></span>
                   </span>
-                  <span className="docket-confidence">
-                    {summary ? `${summary.confidence}%` : "—"}
-                  </span>
-                  <span>{summary?.evidenceCount ?? "—"}</span>
-                  <Mark tone={item.latestReport ? "support" : "warning"}>
-                    {item.latestReport ? "REPORTED" : "DRAFT"}
-                  </Mark>
-                  <span>{displayDate(item.updatedAt)}</span>
                   <ChevronRight size={16} />
                 </button>
               );
@@ -710,13 +702,16 @@ export function ConnectedDocketPage({
             <div className="empty-state">
               <FileText size={20} />
               <div>
-                <b>No cases match this view.</b>
-                <p>Open a research case when you have a claim worth testing.</p>
+                <b>{search ? "No cases match your search." : "Your first question belongs here."}</b>
+                <p>{search ? "Try a different word from the case title." : "Open a case to keep the evidence, questions, and next steps together."}</p>
+                {!search && <Button onClick={() => go("new-case")} icon={<Plus size={16} />}>Open new case</Button>}
               </div>
             </div>
           )}
         </section>
       )}
+      </div>
+      </div>
     </div>
   );
 }

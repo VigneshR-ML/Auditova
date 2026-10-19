@@ -2,7 +2,7 @@
 
 import {
   BarChart3,
-  Bell,
+  ChevronDown,
   ChevronRight,
   CreditCard,
   Download,
@@ -11,7 +11,6 @@ import {
   LogOut,
   Menu,
   Moon,
-  MoreHorizontal,
   Plus,
   Search,
   Sun,
@@ -44,6 +43,7 @@ export function AppSidebar({
   const { user } = useAuth();
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const identity = workspaceIdentityFor(user);
+  const activeDestination = view === "report" || view === "proceedings" ? "docket" : view === "campaign-editor" || view === "campaign-analytics" ? "validation" : view === "showcase-editor" ? "showcase-manager" : view;
   const primary = [
     ["docket", "Docket", LayoutDashboard],
     ["new-case", "New case", Plus],
@@ -81,8 +81,7 @@ export function AppSidebar({
           }}
           className="app-logo"
         >
-          <Logo inverse />
-          <small>EVIDENCE COURTROOM</small>
+          <Logo />
         </button>
         <button
           type="button"
@@ -93,27 +92,12 @@ export function AppSidebar({
           <X size={18} />
         </button>
       </div>
-      <nav aria-label="Application navigation">
-        <span className="sidebar-label">WORKSPACE</span>
+      <nav className="workspace-navigation" id="workspace-navigation" aria-label="Application navigation">
         {primary.map(([id, label, Icon]) => (
           <button
             key={id}
-            className={cx(view === id && "active")}
-            type="button"
-            onClick={() => {
-              go(id);
-              close();
-            }}
-          >
-            <Icon size={17} />
-            {label}
-          </button>
-        ))}
-        <span className="sidebar-label">ACCOUNT</span>
-        {utility.map(([id, label, Icon]) => (
-          <button
-            key={id}
-            className={cx(view === id && "active")}
+            className={cx(activeDestination === id && "active")}
+            aria-current={activeDestination === id ? "page" : undefined}
             type="button"
             onClick={() => {
               go(id);
@@ -126,7 +110,8 @@ export function AppSidebar({
         ))}
       </nav>
       <div className="sidebar-bottom">
-        <div className="account-chip">
+        <details className="workspace-account" onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
+        <summary className="account-chip">
           <IdentityAvatar identity={identity} />
           <div>
             <strong>{identity.name}</strong>
@@ -136,8 +121,13 @@ export function AppSidebar({
                 : identity.email ?? "Loading account"}
             </small>
           </div>
-          <MoreHorizontal size={16} />
-        </div>
+          <ChevronDown size={16} />
+        </summary>
+        <div className="workspace-account-panel">
+          <span className="sidebar-label">YOUR WORKSPACE</span>
+          {utility.map(([id, label, Icon]) => (
+            <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={(event) => { go(id); close(); event.currentTarget.closest("details")?.removeAttribute("open"); }}><Icon size={16} />{label}</button>
+          ))}
         <div className="sidebar-bottom-actions">
           <button
             type="button"
@@ -151,6 +141,8 @@ export function AppSidebar({
             Sign out
           </button>
         </div>
+        </div>
+        </details>
       </div>
     </aside>
   );
@@ -161,11 +153,13 @@ export function AppTopBar({
   go,
   onOpenCommand,
   onOpenMenu,
+  menuOpen = false,
 }: {
   view: View;
   go: (view: View) => void;
   onOpenCommand: () => void;
   onOpenMenu: () => void;
+  menuOpen?: boolean;
 }) {
   const { user } = useAuth();
   const identity = workspaceIdentityFor(user);
@@ -190,7 +184,7 @@ export function AppTopBar({
   return (
     <header className="app-topbar">
       <div className="app-crumb">
-        <button type="button" className="app-menu-button" onClick={onOpenMenu} aria-label="Open sidebar navigation">
+        <button type="button" className="app-menu-button" onClick={onOpenMenu} aria-label="Open workspace navigation" aria-expanded={menuOpen} aria-controls="workspace-navigation">
           <Menu size={19} />
         </button>
         <span>AUDITOVA</span>
@@ -202,14 +196,6 @@ export function AppTopBar({
           <Search size={15} />
           <span>Search cases, evidence, actions</span>
           <kbd>⌘K</kbd>
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Notifications"
-        >
-          <Bell size={17} />
-          <i />
         </button>
         <button
           type="button"
@@ -243,8 +229,13 @@ export function AppShell({
   onOpenCommand: () => void;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => {
+    function dismiss(event: KeyboardEvent) { if (event.key === "Escape") setSidebarOpen(false); }
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, []);
   return (
-    <div className="app-shell">
+    <div className={cx("app-shell", sidebarOpen && "nav-open")}>
       <div
         className={cx("sidebar-overlay", sidebarOpen && "show")}
         onClick={() => setSidebarOpen(false)}
@@ -262,6 +253,7 @@ export function AppShell({
           go={go}
           onOpenCommand={onOpenCommand}
           onOpenMenu={() => setSidebarOpen(true)}
+          menuOpen={sidebarOpen}
         />
         {children}
       </main>

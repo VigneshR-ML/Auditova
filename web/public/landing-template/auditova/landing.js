@@ -35,6 +35,7 @@
   const pin=section.querySelector('.question-pin');
   const buttons=[...section.querySelectorAll('[data-question]')];
   const stage=section.querySelector('.question-stage');
+  const illustrations=[...stage.querySelectorAll('[data-question-art]')];
   const copy=section.querySelector('.question-copy');
   const marks=[...section.querySelectorAll('.question-progress span')];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -51,8 +52,7 @@
       document.getElementById('question-context').textContent=questions[selected][1];
       document.getElementById('question-number').textContent=String(selected+1).padStart(2,'0');
       marks.forEach((m,i)=>m.classList.toggle('is-current',i===selected));
-      stage.style.setProperty('--lens-angle',(selected%2?8:-5)+'deg');
-      stage.style.setProperty('--paper-y',(selected%2?-4:0)+'px');
+      illustrations.forEach((art,i)=>art.toggleAttribute('hidden',i!==selected));
       if(!reduced.matches&&copy.animate)copy.animate([{opacity:.65,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'ease-out'});
     }
     if(focus)buttons[selected].focus({preventScroll:true});
@@ -92,12 +92,20 @@
   const targets=[...document.querySelectorAll(selectors)].map(el=>{
     const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
     nodes.forEach(node=>{const fragment=document.createDocumentFragment();node.textContent.split(/(\s+)/).forEach(word=>{if(!word)return;if(/^\s+$/.test(word)){fragment.append(document.createTextNode(word));return;}const span=document.createElement('span');span.className='scroll-word';span.textContent=word;fragment.append(span);});node.replaceWith(fragment);});
-    return {el,words:[...el.querySelectorAll('.scroll-word')]};
+    return {el,words:[...el.querySelectorAll('.scroll-word')],revealed:0};
   });
   const sheets=[...document.querySelectorAll('.report-sheet')];const links=[...document.querySelectorAll('[data-report-link]')];const summary=document.querySelector('.report-summary');let queued=false;
   const clamp=x=>Math.max(0,Math.min(1,x));
   function sync(){queued=false;const height=innerHeight;
-    targets.forEach(({el,words})=>{const box=el.getBoundingClientRect();const progress=reduced.matches?1:clamp((height*.92-box.top)/(height*.58));words.forEach((word,i)=>word.style.setProperty('--word-fill',(clamp(progress*words.length-i)*100).toFixed(1)+'%'));});
+    targets.forEach(target=>{
+      const {el,words}=target;
+      const box=el.getBoundingClientRect();
+      const position=el.closest('#hero-title')?scrollY/160:(height*.86-box.top)/(height*.35);
+      // A blank mask, not a gray duplicate. Keep already-read words visible.
+      const progress=reduced.matches?1:scrollY>1?Math.max(target.revealed,clamp(position)):0;
+      target.revealed=progress;
+      words.forEach((word,i)=>word.style.setProperty('--word-fill',(clamp(progress*words.length-i)*100).toFixed(1)+'%'));
+    });
     let current=0;sheets.forEach((sheet,i)=>{const box=sheet.getBoundingClientRect();if(box.top<=height*.5)current=i;const progress=clamp((height-box.top)/(height*.65));sheet.style.setProperty('--sheet-lift',reduced.matches?'0px':((1-progress)*22).toFixed(1)+'px');});
     sheets.forEach((sheet,i)=>sheet.classList.toggle('is-reading',i===current));links.forEach((link,i)=>{if(i===current)link.setAttribute('aria-current','step');else link.removeAttribute('aria-current');});
   }

@@ -30,5 +30,6 @@ test("embedded sign in action returns to the app route", async ({ page }) => {
   await page.goto("/");
   const frame = landing(page);
   await frame.locator('a[data-app-view="sign-in"]').click();
-  await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Return to your docket." })).toBeVisible();
 });
+

@@ -9,6 +9,8 @@ import {
   Command,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
   Menu,
   Table2,
@@ -892,6 +894,7 @@ export function AuthPage({
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -920,19 +923,19 @@ export function AuthPage({
   return (
     <div className="auth-page">
       <section className="auth-principle">
-        <Logo inverse />
-        <DotMatrix count={56} />
-        <div>
-          <span>THE EVIDENCE COURTROOM</span>
-          <h1>
-            CLAIM WITHOUT EVIDENCE <b>→</b> UNKNOWN
-          </h1>
-          <p>
-            A record that shows its limitations is more useful than an answer
-            that hides them.
-          </p>
+        <button type="button" className="auth-brand" onClick={() => go("landing")} aria-label="Auditova home"><Logo /></button>
+        <div className="auth-story">
+          <span className="auth-kicker">A LITTLE LESS GUESSWORK</span>
+          <h2>Bring a question.<br /><em>Build a case.</em></h2>
+          <p>A place for your evidence, opposing arguments, and the unknowns still worth testing.</p>
+          <div className="auth-case-file" aria-label="How your case is organised">
+            <span className="auth-file-tab">YOUR RESEARCH DOCKET</span>
+            <div><span>01</span><strong>Ask a clear question</strong><FileText size={20} aria-hidden="true" /></div>
+            <div><span>02</span><strong>Examine both sides</strong><Table2 size={20} aria-hidden="true" /></div>
+            <div><span>03</span><strong>Decide what to test</strong><Target size={20} aria-hidden="true" /></div>
+          </div>
         </div>
-        <small>AUDITOVA / METHOD 1.3</small>
+        <small>KEEP THE CURIOSITY. CHECK THE EVIDENCE.</small>
       </section>
       <section className="auth-form-panel">
         <button
@@ -981,18 +984,26 @@ export function AuthPage({
                 autoComplete="email"
               />
             </label>
-            <label>
+            <label htmlFor="auth-password">
               Password
+            </label>
+            <div className="auth-password-field">
               <input
+                id="auth-password"
                 required
-                type="password"
+                type={passwordVisible ? "text" : "password"}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••••••"
                 autoComplete={isSignUp ? "new-password" : "current-password"}
                 minLength={8}
+                aria-describedby={isSignUp ? "auth-password-hint" : undefined}
               />
-            </label>
+              <button type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(!passwordVisible)}>
+                {passwordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {isSignUp && <small id="auth-password-hint" className="auth-field-hint">Use at least 8 characters.</small>}
             {isSignUp && (
               <label className="auth-legal-consent">
                 <input

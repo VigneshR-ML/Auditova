@@ -1,22 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/route-guards";
 
-export function safeNext(value: string | null, origin: string) {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return "/";
-  }
-  try {
-    if (decodeURIComponent(value).includes("\\")) return "/";
-    const base = new URL(origin);
-    const resolved = new URL(value, base);
-    return resolved.origin === base.origin
-      ? `${resolved.pathname}${resolved.search}${resolved.hash}`
-      : "/";
-  } catch {
-    return "/";
-  }
-}
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");

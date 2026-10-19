@@ -27,7 +27,7 @@ function unavailableResponse() {
   );
 }
 
-export async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   if (!ALLOWED_METHODS.has(request.method)) {
     return NextResponse.json({ error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed." } }, { status: 405 });
   }
