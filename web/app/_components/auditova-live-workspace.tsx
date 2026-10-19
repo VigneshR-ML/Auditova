@@ -57,6 +57,10 @@ import {
   type Usage,
 } from "./auditova-workspace-types";
 
+function RecordDetail({ label, children }: { label: string; children: ReactNode }) {
+  return <span className="record-detail"><small>{label}</small><span>{children}</span></span>;
+}
+
 function readableText(value: unknown) {
   return typeof value === "string" && value.trim() ? value : null;
 }
@@ -304,7 +308,7 @@ export function ConnectedComparePage({
         </div>
       )}
       {compared.length >= 2 && (
-        <section className="comparison-table-wrap">
+        <section className="comparison-table-wrap" role="region" aria-label="Report comparison; scroll horizontally for additional columns" tabIndex={0}>
           <table className="comparison-table">
             <thead>
               <tr>
@@ -472,12 +476,7 @@ export function ConnectedPrivacyPage({ go }: { go: (view: View) => void }) {
       />
       {error && <p className="auth-error" role="alert">{error}</p>}
       <section className="data-classes">
-        <div className="data-class-head">
-          <span>DATA CATEGORY</span>
-          <span>DEFAULT TREATMENT</span>
-          <span>PUBLIC?</span>
-          <span>WORKSPACE STATE</span>
-        </div>
+        <header className="record-register-heading"><h2>Data boundaries</h2><span>Private by default</span></header>
         {[
           [
             "ACCOUNT DATA",
@@ -511,12 +510,9 @@ export function ConnectedPrivacyPage({ go }: { go: (view: View) => void }) {
           ],
         ].map(([category, treatment, publicState, workspaceState]) => (
           <div className="data-class-row" key={category}>
-            <b>{category}</b>
-            <span>{treatment}</span>
-            <Mark tone={publicState === "NEVER" ? "quiet" : "warning"}>
-              {publicState}
-            </Mark>
-            <span>{workspaceState}</span>
+            <div className="record-title"><b>{category}</b><span>{treatment}</span></div>
+            <RecordDetail label="Public visibility"><Mark tone={publicState === "NEVER" ? "quiet" : "warning"}>{publicState}</Mark></RecordDetail>
+            <RecordDetail label="Workspace state">{workspaceState}</RecordDetail>
           </div>
         ))}
       </section>
@@ -810,8 +806,10 @@ export function ConnectedNewCasePage({
       </div>
       {!preflight ? (
         <form className="case-form" onSubmit={inspect}>
-          <div className="form-section">
-            <span>CASE DETAILS</span>
+          <div className="intake-layout">
+          <div className="form-section intake-brief">
+            <span>01 / THE QUESTION</span>
+            <h2>Define the case.</h2>
             <div className="form-grid">
               <label className="wide">
                 Case title
@@ -844,6 +842,12 @@ export function ConnectedNewCasePage({
                   placeholder="Who has this problem?"
                 />
               </label>
+            </div>
+          </div>
+          <div className="form-section intake-scope">
+            <span>02 / RESEARCH BOUNDARY</span>
+            <h2>Set the scope.</h2>
+            <div className="form-grid">
               <label>
                 Geography
                 <select
@@ -887,6 +891,7 @@ export function ConnectedNewCasePage({
                 </select>
               </label>
             </div>
+          </div>
           </div>
           {error && (
             <p className="auth-error" role="alert">
@@ -1081,11 +1086,16 @@ export function ConnectedProceedingsPage({
     "publishing",
     "completed",
   ];
+  const activeStage = stageNames.includes(run?.status ?? "")
+    ? run?.status
+    : [...(run?.stages ?? [])].reverse().find((entry) => stageNames.includes(entry.stage))?.stage;
+  const activeIndex = activeStage ? stageNames.indexOf(activeStage) : -1;
+  const stopped = run?.status === "failed" || run?.status === "cancelled";
   return (
     <div className="app-page proceedings-page">
       <PageHeader
         eyebrow={`RUN / ${runId.slice(0, 8).toUpperCase()}`}
-        title="The evidence desk is working."
+        title={run?.status === "completed" ? "The report is ready." : stopped ? "The research run has stopped." : "The evidence desk is working."}
         description="This record survives refreshes and reports only policy-approved source coverage."
         actions={
           <Button tone="secondary" onClick={() => go("docket")}>
@@ -1099,30 +1109,18 @@ export function ConnectedProceedingsPage({
           <h2>{run ? run.status.toUpperCase() : "LOADING"}</h2>
           <p>
             {run?.error?.message ??
-              "Run progress is polled from the durable proceedings record."}
+              (stopped ? "This run is no longer processing. Its recorded activity is preserved below." : "Stage updates appear here as the research run progresses.")}
           </p>
         </div>
-        <div className="proceeding-progress">
-          <span>
-            {run?.coverageStatus?.toUpperCase() ?? "PENDING"} COVERAGE
-          </span>
-          <div>
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
+        <div className="proceeding-progress" role="status" aria-live="polite">
+          <span>{activeIndex >= 0 ? `STAGE ${activeIndex + 1} OF ${stageNames.length}` : "WAITING FOR A STAGE UPDATE"}</span>
+          <div aria-hidden="true">
+            {stageNames.map((stage, index) => <i key={stage} className={cx(
+              run?.status === "completed" || index < activeIndex ? "done" : undefined,
+              index === activeIndex && run?.status !== "completed" ? (stopped ? "stopped" : "active") : undefined,
+            )} />)}
           </div>
-          <small>
-            {run?.artifactId ? "REPORT PUBLISHED" : "EVIDENCE UNDER REVIEW"}
-          </small>
+          <small>{run?.coverageStatus?.replaceAll("_", " ").toUpperCase() ?? "PENDING"} COVERAGE</small>
         </div>
       </section>
       {error && (
@@ -1134,16 +1132,10 @@ export function ConnectedProceedingsPage({
         <section className="stage-panel">
           <div className="stage-list">
             {stageNames.map((stage, index) => {
-              const activeStage = stageNames.includes(run?.status ?? "")
-                ? run?.status
-                : [...(run?.stages ?? [])]
-                    .reverse()
-                    .find((entry) => stageNames.includes(entry.stage))?.stage;
-              const activeIndex = activeStage ? stageNames.indexOf(activeStage) : -1;
               const complete =
                 run?.status === "completed" || (activeIndex >= 0 && index < activeIndex);
               const current = activeStage === stage && !complete;
-              const failed = run?.status === "failed" && current;
+              const failed = stopped && current;
               return (
                 <div
                   className={cx(
@@ -1156,9 +1148,9 @@ export function ConnectedProceedingsPage({
                   <b>{stage.toUpperCase()}</b>
                   <i>
                     {complete ? (
-                      <Check size={14} />
+                      <><Check size={14} /><span className="sr-only">Complete</span></>
                     ) : failed ? (
-                      "FAILED"
+                      run?.status === "cancelled" ? "CANCELLED" : "FAILED"
                     ) : current ? (
                       "IN PROGRESS"
                     ) : (
@@ -1194,6 +1186,8 @@ export function ConnectedProceedingsPage({
               {run?.coverageStatus?.toUpperCase() ?? "PENDING"}
             </Mark>
           </div>
+          {!run && <p className="section-intro">Waiting for the source plan.</p>}
+          {run && !run.sourcePlan.length && <p className="section-intro">No source coverage recorded yet.</p>}
           {run?.sourcePlan.map((source) => (
             <div className="live-source" key={source.source}>
               <div>
@@ -1748,6 +1742,7 @@ export function ConnectedValidationPage({
 }) {
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
     void api<CampaignRecord[]>("validation-campaigns")
@@ -1756,6 +1751,8 @@ export function ConnectedValidationPage({
       })
       .catch((requestError: unknown) => {
         if (active) setError(apiMessage(requestError));
+      }).finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -1782,16 +1779,8 @@ export function ConnectedValidationPage({
         </p>
       )}
       <section className="campaign-table">
-        <div className="campaign-table-head">
-          <span>CAMPAIGN</span>
-          <span>SOURCE CASE</span>
-          <span>STATUS</span>
-          <span>SLUG</span>
-          <span>REVISION</span>
-          <span>PUBLISHED</span>
-          <span />
-        </div>
-        {campaigns.length ? (
+        <header className="record-register-heading"><h2>Your experiments</h2><span>{loading ? "Loading" : `${campaigns.length} campaigns`}</span></header>
+        {loading ? <p className="record-loading" role="status">Loading campaigns…</p> : error ? null : campaigns.length ? (
           campaigns.map((campaign) => {
             const lifecycle = campaignLifecycle(campaign.status);
             return (
@@ -1801,18 +1790,16 @@ export function ConnectedValidationPage({
               key={campaign.id}
               onClick={() => onOpenCampaign(campaign)}
             >
-              <div>
+              <span className="record-title">
+                <small>CAMPAIGN / {campaign.id.slice(0, 8).toUpperCase()}</small>
                 <b>{campaign.content.problemStatement}</b>
-                <small>
-                  CAMPAIGN / {campaign.id.slice(0, 8).toUpperCase()}
-                </small>
-              </div>
-              <span>{campaign.caseId.slice(0, 8).toUpperCase()}</span>
-              <Mark tone={lifecycle.tone}>{lifecycle.label}</Mark>
-              <span>/{campaign.slug}</span>
-              <span>{campaign.revision}</span>
-              <span>
-                {campaign.publishedAt ? displayDate(campaign.publishedAt) : "—"}
+              </span>
+              <span className="record-state"><Mark tone={lifecycle.tone}>{lifecycle.label}</Mark></span>
+              <span className="record-details">
+                <RecordDetail label="Source case">{campaign.caseId.slice(0, 8).toUpperCase()}</RecordDetail>
+                <RecordDetail label="Public slug">/{campaign.slug}</RecordDetail>
+                <RecordDetail label="Revision">{campaign.revision}</RecordDetail>
+                <RecordDetail label="Published">{campaign.publishedAt ? displayDate(campaign.publishedAt) : "Not published"}</RecordDetail>
               </span>
               <ChevronRight size={16} />
             </button>
@@ -2047,7 +2034,8 @@ export function ConnectedCampaignEditorPage({
       />
       <form className="campaign-editor" onSubmit={submit}>
         <div className="form-section">
-          <span>EXPERIMENT DEFINITION</span>
+          <span>01 / EXPERIMENT DEFINITION</span>
+          <h2>Decide what would change your mind.</h2>
           <div className="campaign-field">
             <label htmlFor="campaign-slug">Public slug</label>
             <input
@@ -2103,7 +2091,8 @@ export function ConnectedCampaignEditorPage({
           </div>
         </div>
         <div className="form-section">
-          <span>PUBLIC PAGE</span>
+          <span>02 / PUBLIC RESPONSE PAGE</span>
+          <h2>Ask a focused question.</h2>
           <label>
             Problem statement
             <textarea
@@ -2495,6 +2484,7 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
   const [exports, setExports] = useState<ExportRecord[]>([]);
   const [format, setFormat] = useState("csv");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   async function load() {
@@ -2512,6 +2502,8 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
       })
       .catch((requestError: unknown) => {
         if (active) setError(apiMessage(requestError));
+      }).finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -2584,42 +2576,19 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
         </p>
       )}
       <section className="export-table">
-        <div className="export-head">
-          <span>REPORT</span>
-          <span>FORMAT</span>
-          <span>CREATED</span>
-          <span>EXPIRES</span>
-          <span>STATUS</span>
-          <span>ACTION</span>
-        </div>
-        {exports.length ? (
+        <header className="record-register-heading"><h2>Prepared files</h2><span>{loading ? "Loading" : `${exports.length} export jobs`}</span></header>
+        {loading ? <p className="record-loading" role="status">Loading export jobs…</p> : error ? null : exports.length ? (
           exports.map((job) => (
             <div className="export-row" key={job.id}>
-              <strong>{job.reportId.slice(0, 8).toUpperCase()}</strong>
-              <Mark
-                tone={
-                  job.format === "pdf"
-                    ? "against"
-                    : job.format === "csv"
-                      ? "support"
-                      : "research"
-                }
-              >
-                {job.format.toUpperCase()}
-              </Mark>
-              <span>{displayDate(job.createdAt)}</span>
-              <span>{job.expiresAt ? displayDate(job.expiresAt) : "—"}</span>
-              <Mark
-                tone={
-                  job.status === "ready"
-                    ? "support"
-                    : job.status === "failed"
-                      ? "against"
-                      : "warning"
-                }
-              >
-                {job.status.toUpperCase()}
-              </Mark>
+              <div className="record-title">
+                <small>REPORT / {job.reportId.slice(0, 8).toUpperCase()}</small>
+                <b>{job.format.toUpperCase()} export</b>
+              </div>
+              <span className="record-state"><Mark tone={job.status === "ready" ? "support" : job.status === "failed" ? "against" : "warning"}>{job.status.toUpperCase()}</Mark></span>
+              <div className="record-details">
+                <RecordDetail label="Created">{displayDate(job.createdAt)}</RecordDetail>
+                <RecordDetail label="Expires">{job.expiresAt ? displayDate(job.expiresAt) : "Not scheduled"}</RecordDetail>
+              </div>
               <Button
                 tone="quiet"
                 onClick={() => void download(job)}
@@ -2652,6 +2621,7 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
 export function ConnectedShowcaseManagerPage({ go }: { go: (view: View) => void }) {
   const [entries, setEntries] = useState<ShowcaseRecord[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
     void api<ShowcaseRecord[]>("showcase")
@@ -2660,6 +2630,8 @@ export function ConnectedShowcaseManagerPage({ go }: { go: (view: View) => void 
       })
       .catch((requestError: unknown) => {
         if (active) setError(apiMessage(requestError));
+      }).finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -2686,39 +2658,18 @@ export function ConnectedShowcaseManagerPage({ go }: { go: (view: View) => void 
         </p>
       )}
       <section className="showcase-manager-table">
-        <div className="showcase-table-head">
-          <span>ENTRY</span>
-          <span>SOURCE REPORT</span>
-          <span>PUBLIC SLUG</span>
-          <span>MODERATION</span>
-          <span>PUBLICATION</span>
-          <span>UPDATED</span>
-        </div>
-        {entries.length ? (
+        <header className="record-register-heading"><h2>Publication register</h2><span>{loading ? "Loading" : `${entries.length} entries`}</span></header>
+        {loading ? <p className="record-loading" role="status">Loading showcase entries…</p> : error ? null : entries.length ? (
           entries.map((entry) => (
             <div className="showcase-manager-row" key={entry.id}>
-              <strong>{entry.content.title}</strong>
-              <span>{entry.reportId.slice(0, 8).toUpperCase()}</span>
-              <span>/{entry.slug}</span>
-              <Mark
-                tone={
-                  entry.moderationStatus === "approved"
-                    ? "support"
-                    : entry.moderationStatus === "rejected"
-                      ? "against"
-                      : "warning"
-                }
-              >
-                {entry.moderationStatus.toUpperCase()}
-              </Mark>
-              <Mark
-                tone={
-                  entry.publicationStatus === "published" ? "research" : "quiet"
-                }
-              >
-                {entry.publicationStatus.toUpperCase()}
-              </Mark>
-              <span>{displayDate(entry.updatedAt)}</span>
+              <div className="record-title"><small>PUBLIC PROJECTION</small><b>{entry.content.title}</b></div>
+              <div className="record-details">
+                <RecordDetail label="Source report">{entry.reportId.slice(0, 8).toUpperCase()}</RecordDetail>
+                <RecordDetail label="Public slug">/{entry.slug}</RecordDetail>
+                <RecordDetail label="Moderation"><Mark tone={entry.moderationStatus === "approved" ? "support" : entry.moderationStatus === "rejected" ? "against" : "warning"}>{entry.moderationStatus.toUpperCase()}</Mark></RecordDetail>
+                <RecordDetail label="Publication"><Mark tone={entry.publicationStatus === "published" ? "research" : "quiet"}>{entry.publicationStatus.toUpperCase()}</Mark></RecordDetail>
+                <RecordDetail label="Updated">{displayDate(entry.updatedAt)}</RecordDetail>
+              </div>
             </div>
           ))
         ) : (
@@ -2794,6 +2745,8 @@ export function ConnectedShowcaseEditorPage({
         description="Private notes, respondent data, and restricted evidence are excluded by design."
       />
       <form className="showcase-form" onSubmit={submit}>
+        <div className="showcase-fields">
+        <span className="figure-label">01 / PUBLIC CONTENT</span>
         <label>
           Public title
           <input
@@ -2822,6 +2775,14 @@ export function ConnectedShowcaseEditorPage({
             onChange={(event) => setSlug(event.target.value)}
           />
         </label>
+        </div>
+        <aside className="publication-boundary">
+          <span className="figure-label">02 / PUBLICATION BOUNDARY</span>
+          <h2>Private until reviewed.</h2>
+          <p>Submitting creates an entry for moderation. Only the approved public projection can be published.</p>
+          <RecordDetail label="Source report">{reportId.slice(0, 8).toUpperCase()}</RecordDetail>
+          <p>Keep private notes, respondent data, and restricted evidence out of the public title and summary.</p>
+        </aside>
         {error && (
           <p className="auth-error" role="alert">
             {error}
@@ -2903,15 +2864,14 @@ export function ConnectedUsagePage({ go }: { go: (view: View) => void }) {
             <p>Every entry is tied to a durable run.</p>
           </div>
         </header>
+        {!usage && !error && <p className="record-loading" role="status">Loading usage history…</p>}
+        {usage && !usage.entries.length && <div className="empty-state"><div><b>No usage entries yet.</b><p>Reservations, consumption, and releases will appear here after a research run.</p></div></div>}
         {usage?.entries.map((entry) => (
           <div className="usage-history-row" key={entry.id}>
-            <span>{displayDate(entry.createdAt)}</span>
-            <span>{entry.reason}</span>
-            <span>{entry.runId?.slice(0, 8).toUpperCase() ?? "—"}</span>
-            <span>−{entry.amount}</span>
-            <Mark tone={entry.action === "consume" ? "support" : "quiet"}>
-              {entry.action.toUpperCase()}
-            </Mark>
+            <div className="record-title"><small>{displayDate(entry.createdAt)}</small><b>{entry.reason}</b></div>
+            <RecordDetail label="Run">{entry.runId?.slice(0, 8).toUpperCase() ?? "Not attached"}</RecordDetail>
+            <RecordDetail label="Units">{entry.amount}</RecordDetail>
+            <Mark tone={entry.action === "consume" ? "support" : "quiet"}>{entry.action.toUpperCase()}</Mark>
           </div>
         ))}
       </section>

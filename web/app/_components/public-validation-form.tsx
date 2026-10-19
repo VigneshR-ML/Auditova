@@ -73,12 +73,12 @@ export function PublicValidationForm({ slug }: { slug: string }) {
     }
   }
 
-  if (loading) return <main className="public-validation-page"><p className="section-intro">Loading validation page...</p></main>;
-  if (!campaign) return <main className="public-validation-page"><p className="auth-error" role="alert">{error || "Validation page not found."}</p></main>;
-  if (submitted) return <main className="public-validation-page"><section className="public-validation-frame"><CircleCheck size={34} /><span className="public-validation-kicker">RESPONSE RECORDED</span><h1>Thank you for contributing evidence.</h1><p>Your response is recorded separately from any optional contact consent.</p></section></main>;
+  if (loading) return <main className="auditova-root public-validation-page"><p className="section-intro">Loading validation page...</p></main>;
+  if (!campaign) return <main className="auditova-root public-validation-page"><p className="auth-error" role="alert">{error || "Validation page not found."}</p></main>;
+  if (submitted) return <main className="auditova-root public-validation-page"><section className="public-validation-frame"><CircleCheck size={34} /><span className="public-validation-kicker">RESPONSE RECORDED</span><h1>Thank you for contributing evidence.</h1><p>Your response is recorded separately from any optional contact consent.</p></section></main>;
 
   return (
-    <main className="public-validation-page">
+    <main className="auditova-root public-validation-page">
       <form className="public-validation-frame" onSubmit={submit} aria-busy={submitting}>
         <span className="public-validation-kicker">
           INDEPENDENT VALIDATION PAGE / REVISION {campaign.revision}

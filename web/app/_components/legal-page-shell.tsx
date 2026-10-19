@@ -14,7 +14,7 @@ export function LegalPageShell({
   children: ReactNode;
 }) {
   return (
-    <div className="legal-root">
+    <div className="auditova-root legal-root">
       <header className="legal-header">
         <div className="pc-shell">
           <Link href="/" aria-label="Auditova home">

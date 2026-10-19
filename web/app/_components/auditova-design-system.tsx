@@ -14,11 +14,19 @@ export function DesignSystemPage() {
       <section className="design-grid">
         <SystemPanel title="Typography">
           <div className="type-specimen">
-            <span className="type-brand">AUDITOVA / TEST</span>
-            <h1>Editorial hierarchy earns attention.</h1>
-            <p>Readable evidence takes the long-form role.</p>
+            <span className="type-brand">PIXELIFY SANS / ACCENTS</span>
+            <h2>Bricolage Grotesque for headings.</h2>
+            <p>System sans for forms, evidence, and long-form reading.</p>
             <code>EXHIBIT E-031 · QUALITY/HIGH</code>
           </div>
+        </SystemPanel>
+        <SystemPanel title="Shared theme">
+          <div className="theme-specimen">
+            {[["Sky frame", "--sky-frame"], ["Paper", "--paper"], ["Surface", "--paper-strong"], ["Ink", "--ink"], ["Action", "--blue"], ["Border", "--line"]].map(([label, token]) => (
+              <div key={token}><i style={{ background: `var(${token})` }} aria-hidden="true" /><b>{label}</b><code>{token}</code></div>
+            ))}
+          </div>
+          <p className="theme-specimen-note">The same tokens adapt to light and dark mode. Use color with a text label for every state.</p>
         </SystemPanel>
         <SystemPanel title="Semantic states">
           <div className="state-line">
@@ -91,11 +99,10 @@ export function DesignSystemPage() {
       <section className="component-list">
         <span>COMPONENT INDEX</span>
         <p>
-          App shell · sidebar · top bar · command palette · verdict badge ·
+          Navigation shelf · account menu · case register · command palette · verdict badge ·
           score rule · evidence card · evidence drawer · assertion card · source
           status · stage timeline · court section · jury table · campaign editor
-          · analytics chart · export row · quota meter · error state · tooltip ·
-          dialog.
+          · response summary · export register · quota ledger · loading and error states.
         </p>
       </section>
     </div>

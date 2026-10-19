@@ -10,7 +10,7 @@ describe("command palette", () => {
     const go = vi.fn();
     render(<CommandPalette close={close} go={go} />);
 
-    const search = screen.getByPlaceholderText("Search cases, evidence, campaigns, actions...");
+    const search = screen.getByRole("textbox", { name: "Search workspace actions" });
     fireEvent.change(search, { target: { value: "compare" } });
     expect(screen.getByRole("button", { name: /compare cases/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /new case/i })).not.toBeInTheDocument();
@@ -28,5 +28,25 @@ describe("command palette", () => {
     fireEvent.keyDown(document, { key: "Escape" });
 
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps keyboard focus inside the dialog and returns it to the opener", () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
+    const go = vi.fn();
+    const { unmount } = render(<CommandPalette close={vi.fn()} go={go} />);
+    const search = screen.getByRole("textbox", { name: "Search workspace actions" });
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search, { key: "Tab", shiftKey: true });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: "Enter" });
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.keyDown(close, { key: "Tab" });
+    expect(search).toHaveFocus();
+    unmount();
+    expect(opener).toHaveFocus();
+    opener.remove();
   });
 });

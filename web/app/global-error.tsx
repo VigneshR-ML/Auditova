@@ -21,7 +21,7 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body>
+      <body style={{ margin: 0 }}>
         <main className={styles.page} role="alert">
           <section className={styles.panel}>
             <span className={styles.label}>SYSTEM STATUS / 500</span>

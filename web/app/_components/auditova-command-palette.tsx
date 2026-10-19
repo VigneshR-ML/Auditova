@@ -1,5 +1,5 @@
 import { ArrowRight, Download, FileText, Plus, Search, Settings2, Table2, Target } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { View } from "./auditova-types";
 
 type CommandAction = {
@@ -56,6 +56,8 @@ export function CommandPalette({
   ];
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const normalizedQuery = query.trim().toLowerCase();
   const filteredActions = normalizedQuery
     ? actions.filter((action) =>
@@ -69,6 +71,19 @@ export function CommandPalette({
     close();
   }
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Tab") {
+      const controls = dialogRef.current?.querySelectorAll<HTMLElement>('input, button:not([disabled])');
+      const first = controls?.[0];
+      const last = controls?.[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -83,19 +98,25 @@ export function CommandPalette({
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && event.target === inputRef.current) {
       event.preventDefault();
       openAction(activeIndex);
     }
   });
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    inputRef.current?.focus();
     document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
+    };
   }, []);
 
   return (
     <div
       className="command-overlay"
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
@@ -104,8 +125,9 @@ export function CommandPalette({
         <div className="command-input">
           <Search size={18} />
           <input
-            autoFocus
-            placeholder="Search cases, evidence, campaigns, actions..."
+            ref={inputRef}
+            aria-label="Search workspace actions"
+            placeholder="Find a workspace action…"
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
