@@ -1,6 +1,6 @@
 # Auditova Monday Launch Runbook
 
-This runbook targets the lowest-cost practical production topology: Cloudflare-fronted `web`, one Cloud Run `api` service, scheduled Cloud Run research and export jobs, and one Supabase project. Do not add another database, auth provider, object store, cache service, or always-on worker. Supabase is the system of record.
+This runbook governs a Cloudflare-fronted `web`, one API service, scheduled research and export workers, and one Supabase project. Before cutover, record the selected API and worker host in the private launch ticket. `docs/HOSTING_PLAN.md` is authoritative for the supported AWS-primary and Render-fallback topology; Cloud Run manifests are reference-only unless explicitly approved for this release. Do not add another database, auth provider, object store, cache service, or always-on worker. Supabase is the system of record.
 
 ## Launch Constraints
 
@@ -14,18 +14,18 @@ This runbook targets the lowest-cost practical production topology: Cloudflare-f
 
 ## Account And Access Setup (Thursday)
 
-1. Create organization-owned Google Cloud, Supabase, Cloudflare, Paddle, DNS registrar, and GitHub accounts. Do not use a founder's personal ownership as the only owner.
+1. Create organization-owned Supabase, Cloudflare, Paddle, DNS registrar, GitHub, and selected API/worker host accounts. Create a Google Cloud account only when the Cloud Run reference path is explicitly selected. Do not use a founder's personal ownership as the only owner.
 2. Require MFA for every owner and administrator.
-3. Add two owners to Google Cloud, Supabase, Cloudflare, the DNS provider, and Paddle. Use least-privilege roles for everyone else.
+3. Add two owners to the selected API/worker host, Supabase, Cloudflare, the DNS provider, and Paddle. Use least-privilege roles for everyone else.
 4. Store recovery codes and break-glass credentials in the company password manager.
 5. Confirm the billing card, billing-alert email, legal business name, support email, privacy URL, and terms URL in each provider.
 6. In GitHub, protect the release branch, require CI, disable direct pushes, and review installed GitHub Apps.
-7. Record the Google Cloud project ID/number, Supabase project reference, Cloudflare account, Paddle account/environment, domain registrar, and all owner identities in the private launch ticket.
+7. Record the selected host account and deployment identifiers, Supabase project reference, Cloudflare account, Paddle account/environment, domain registrar, and all owner identities in the private launch ticket.
 
 ## Supabase Setup (Thursday)
 
-1. Create one production Supabase project in the region nearest the expected users and the Cloud Run region.
-2. Save the project URL, anon key, service-role key, and database password in the password manager. Store the service-role key in Secret Manager and mount it only on Cloud Run `api` and the two worker jobs.
+1. Create one production Supabase project in the region nearest the expected users and selected API/worker host.
+2. Save the project URL, anon key, service-role key, and database password in the password manager. Store the service-role key in the selected host's secret manager and mount it only on the API and worker workloads.
 3. Install and authenticate the Supabase CLI, then link production:
 
    ```bash
@@ -46,9 +46,9 @@ This runbook targets the lowest-cost practical production topology: Cloudflare-f
    ```
 
 9. Keep the backup encrypted, outside the repository, and test that it is non-empty.
-10. Use the Supabase **session pooler** connection string for Cloud Run. Change its scheme only from `postgresql://` to `postgresql+asyncpg://`; retain the generated host, port, user, database, and query parameters.
+10. Use the Supabase **session pooler** connection string for the selected API and worker host. Change its scheme only from `postgresql://` to `postgresql+asyncpg://`; retain the generated host, port, user, database, and query parameters.
 
-## Cloud Run Setup (Thursday)
+## Cloud Run Reference Setup (Thursday, only if explicitly selected)
 
 Deploy one API service and two scheduled jobs in `us-central1` unless the launch ticket records another region with its free-tier impact.
 

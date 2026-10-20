@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AnalyticsProvider } from "./_components/analytics-provider";
+import { SITE_URL } from "@/lib/site-url";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://auditova.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Auditova | The Evidence Courtroom",
     template: "%s | Auditova",
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    url: "https://auditova.app",
+    url: SITE_URL,
     siteName: "Auditova",
     title: "Auditova | The Evidence Courtroom",
     description:
