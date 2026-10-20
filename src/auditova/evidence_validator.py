@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
-from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from .config import settings
 from .logging_utils import get_logger
@@ -34,12 +34,29 @@ def _effective_domain(url: str) -> str | None:
     parts = h.split(".")
     if len(parts) < 2:
         return h
-    if len(parts) >= 3 and parts[-2] in ("co", "com", "org", "net", "gov", "edu", "ac", "io") and len(parts[-1]) == 2:
+    if (
+        len(parts) >= 3
+        and parts[-2] in ("co", "com", "org", "net", "gov", "edu", "ac", "io")
+        and len(parts[-1]) == 2
+    ):
         return ".".join(parts[-3:])
     return ".".join(parts[-2:])
 
 
-TRACKER_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "gclid", "fbclid", "mc_cid", "mc_eid", "ref", "ref_src"}
+TRACKER_PARAMS = {
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "utm_id",
+    "gclid",
+    "fbclid",
+    "mc_cid",
+    "mc_eid",
+    "ref",
+    "ref_src",
+}
 
 
 def _normalize_url(url: str) -> str | None:
@@ -59,6 +76,7 @@ def _normalize_url(url: str) -> str | None:
     query_str = urlencode(query, doseq=True)
     fragment = ""  # drop fragments
     return urlunparse((scheme, netloc, path, "", query_str, fragment))
+
 
 SOURCE_WEIGHTS = {
     "github": 3.0,
@@ -122,6 +140,7 @@ def _is_usable_evidence_url(value: Any) -> bool:
     except ValueError:
         return False
     return bool(parsed.netloc) and hostname not in _PLACEHOLDER_HOSTS
+
 
 # A scholarly record commonly has a publisher record plus one open-access
 # record, while community and social claims need broader corroboration.
@@ -306,7 +325,15 @@ def _compute_evidence_score(pain: PainCandidate) -> float:
     recurrence_score = min(3.0, (domains + sources) * 0.25)
     wtp_map = {"explicit": 25.0, "implicit": 15.0, "none": 0.0}
     wtp_score = wtp_map.get(pain.willingness_to_pay_signal, 0.0)
-    return link_score + source_score + domain_score + weight_score + recency_score + recurrence_score + wtp_score
+    return (
+        link_score
+        + source_score
+        + domain_score
+        + weight_score
+        + recency_score
+        + recurrence_score
+        + wtp_score
+    )
 
 
 def _source_policy(pain: PainCandidate) -> tuple[str, dict[str, int]]:
@@ -327,7 +354,9 @@ def validate_evidence(pain: PainCandidate) -> dict[str, Any]:
         failures.append(f"evidence_links={links} (need {policy['links']}+ for {source_type})")
     if sources < policy["sources"]:
         passed = False
-        failures.append(f"independent_sources={sources} (need {policy['sources']}+ for {source_type})")
+        failures.append(
+            f"independent_sources={sources} (need {policy['sources']}+ for {source_type})"
+        )
     if score < policy["score"]:
         passed = False
         failures.append(f"evidence_score={score:.1f} (need {policy['score']}+ for {source_type})")
