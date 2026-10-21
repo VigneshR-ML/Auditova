@@ -3,9 +3,20 @@ import {
   workspaceHref,
   workspaceRouteFromLocation,
   workspaceRouteFromParts,
+  workspaceRouteFromSelection,
+  workspaceRunFromQuery,
 } from "@/app/_components/workspace-route";
 
 describe("workspace route", () => {
+  it("preserves a research run through refreshes and navigation, and clears it explicitly", () => {
+    const route = workspaceRouteFromParts({ caseId: "case-1", tab: "proceedings", runId: workspaceRunFromQuery({ run: "run-1" }) });
+    expect(workspaceHref(route)).toBe("/w/case-1/r/_/c/_?tab=proceedings&run=run-1");
+    expect(workspaceRouteFromLocation({ pathname: "/w/case-1/r/_/c/_", search: "?tab=proceedings&run=run-1" })).toEqual(route);
+    expect(workspaceRouteFromSelection(route, { reportId: "report-1" }).runId).toBe("run-1");
+    expect(workspaceRouteFromSelection(route, { runId: null }).runId).toBeNull();
+    expect(workspaceRunFromQuery({ run: ["run-1", "run-2"] })).toBe("run-1");
+  });
+
   it("keeps workspace selections in a durable route with the active tab in the query", () => {
     const href = workspaceHref({
       caseId: "case 1",

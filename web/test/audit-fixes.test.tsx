@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 describe("audit fixes", () => {
   it("offers only supported export formats", () => {
-    render(<ConnectedExportsPage reportId="report-1" />);
+    render(<ConnectedExportsPage reportId="report-1" go={vi.fn()} />);
 
     const format = screen.getByLabelText("Export format") as HTMLSelectElement;
     expect(Array.from(format.options, (option) => option.value)).toEqual(["csv", "json"]);
@@ -41,7 +41,7 @@ describe("audit fixes", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close sidebar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close workspace navigation" }));
 
     expect(dismiss).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();

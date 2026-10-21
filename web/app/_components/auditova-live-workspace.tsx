@@ -178,13 +178,17 @@ function citationMark(
 
 export function ConnectedComparePage({
   onOpenReport,
+  go,
 }: {
   onOpenReport: (reportId: string, caseId?: string) => void;
+  go: (view: View) => void;
 }) {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [comparison, setComparison] = useState<ReportComparison | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const reportedCases = cases.filter((item) => item.latestReport);
   const selectedCases = reportedCases.filter((item) =>
     selectedIds.includes(item.latestReport?.id ?? ""),
@@ -205,6 +209,8 @@ export function ConnectedComparePage({
       })
       .catch((requestError: unknown) => {
         if (active) setError(apiMessage(requestError));
+      }).finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -229,15 +235,12 @@ export function ConnectedComparePage({
     return () => {
       active = false;
     };
-  }, [selectedIds]);
+  }, [selectedIds, attempt]);
 
-  function addReport() {
-    const next = reportedCases.find(
-      (item) => item.latestReport && !selectedIds.includes(item.latestReport.id),
-    );
-    if (next?.latestReport) {
-      setSelectedIds((current) => [...current, next.latestReport!.id]);
-    }
+  function selectReports(ids: string[]) {
+    setError("");
+    setComparison(null);
+    setSelectedIds(ids);
   }
 
   const reportById = new Map(
@@ -262,18 +265,22 @@ export function ConnectedComparePage({
         title="Tradeoffs stay visible."
         description="Comparison uses only immutable reports owned by your account. A higher score never overrides weaker confidence or evidence coverage."
         actions={
-          <Button
-            tone="secondary"
-            onClick={addReport}
-            disabled={
-              selectedIds.length >= 3 || selectedIds.length === reportedCases.length
-            }
-          >
-            <Plus size={15} /> Add report
-          </Button>
+          <label className="compare-picker">Add a report (up to 3)
+            <select value="" disabled={loading || selectedIds.length >= 3 || selectedIds.length === reportedCases.length}
+              onChange={(event) => { if (event.target.value) selectReports([...selectedIds, event.target.value]); }}>
+              <option value="">Choose a report</option>
+              {reportedCases.filter((item) => !selectedIds.includes(item.latestReport!.id)).map((item) => (
+                <option key={item.id} value={item.latestReport!.id}>{item.title}</option>
+              ))}
+            </select>
+          </label>
         }
       />
       {error && <p className="auth-error" role="alert">{error}</p>}
+      {error && selectedIds.length >= 2 && <Button tone="secondary" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry comparison</Button>}
+      {loading && <p role="status">Loading your reports…</p>}
+      {!loading && !error && selectedIds.length >= 2 && !comparison && <p role="status">Comparing the selected reports…</p>}
+      {!loading && selectedIds.length === 1 && <p role="status">Add one more report to compare. You can compare up to three.</p>}
       {selectedCases.length ? (
         <section className="compare-selection" aria-label="Selected reports">
           {selectedCases.map((item) => (
@@ -285,9 +292,7 @@ export function ConnectedComparePage({
                 aria-label={`Remove ${item.title} from comparison`}
                 onClick={() =>
                   item.latestReport &&
-                  setSelectedIds((current) =>
-                    current.filter((id) => id !== item.latestReport?.id),
-                  )
+                  selectReports(selectedIds.filter((id) => id !== item.latestReport?.id))
                 }
               >
                 <X size={14} />
@@ -295,7 +300,7 @@ export function ConnectedComparePage({
             </div>
           ))}
         </section>
-      ) : (
+      ) : !loading && !error ? (
         <div className="empty-state">
           <Table2 size={20} />
           <div>
@@ -304,9 +309,10 @@ export function ConnectedComparePage({
               Reports appear here after the worker publishes immutable results to
               your private docket.
             </p>
+            <Button onClick={() => go("docket")}>Open docket</Button>
           </div>
         </div>
-      )}
+      ) : null}
       {compared.length >= 2 && (
         <section className="comparison-table-wrap" role="region" aria-label="Report comparison; scroll horizontally for additional columns" tabIndex={0}>
           <table className="comparison-table">
@@ -563,15 +569,18 @@ export function ConnectedPrivacyPage({ go }: { go: (view: View) => void }) {
 export function ConnectedDocketPage({
   go,
   onOpenReport,
+  runId,
 }: {
   go: (view: View) => void;
   onOpenReport: (reportId: string, caseId?: string) => void;
+  runId?: string | null;
 }) {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
@@ -580,7 +589,7 @@ export function ConnectedDocketPage({
       try {
         const [caseData, entitlementData] = await Promise.all([
           api<CaseSummary[]>("cases"),
-          api<Entitlement>("billing/entitlement"),
+          api<Entitlement>("billing/entitlement").catch(() => null),
         ]);
         if (!active) return;
         setCases(caseData);
@@ -595,7 +604,7 @@ export function ConnectedDocketPage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const filtered = cases.filter((item) =>
     item.title.toLowerCase().includes(deferredSearch.toLowerCase()),
@@ -607,9 +616,12 @@ export function ConnectedDocketPage({
         title="Your evidence record."
         description="Live cases, immutable reports, and validation work scoped to your account."
         actions={
+          <>
+          {runId && <Button tone="secondary" onClick={() => go("proceedings")}>Resume research run</Button>}
           <Button onClick={() => go("new-case")} icon={<Plus size={16} />}>
             Open new case
           </Button>
+          </>
         }
       />
       <div className="docket-workbench">
@@ -654,11 +666,12 @@ export function ConnectedDocketPage({
       {error && (
         <p className="auth-error" role="alert">
           {error}
+          {" "}<Button tone="quiet" onClick={() => { setError(""); setLoading(true); setAttempt((value) => value + 1); }}>Retry loading cases</Button>
         </p>
       )}
       {loading ? (
         <p className="section-intro">Loading your private docket...</p>
-      ) : (
+      ) : error ? null : (
         <section className="docket-table" aria-label="Private case register">
           {filtered.length ? (
             filtered.map((item) => {
@@ -677,7 +690,7 @@ export function ConnectedDocketPage({
                     <span>CASE / {item.id.slice(0, 8).toUpperCase()}</span>
                     <strong>{item.title}</strong>
                     <span className="case-record-meta">
-                      <Mark tone={item.latestReport ? "support" : "warning"}>{item.latestReport ? "REPORTED" : "DRAFT"}</Mark>
+                      <Mark tone={item.latestReport ? "support" : "warning"}>{item.latestReport ? "REPORTED" : "NOT PUBLISHED"}</Mark>
                       <span>{summary?.evidenceCount ?? "—"} evidence items</span>
                       <span>Updated {displayDate(item.updatedAt)}</span>
                     </span>
@@ -701,6 +714,7 @@ export function ConnectedDocketPage({
                 <b>{search ? "No cases match your search." : "Your first question belongs here."}</b>
                 <p>{search ? "Try a different word from the case title." : "Open a case to keep the evidence, questions, and next steps together."}</p>
                 {!search && <Button onClick={() => go("new-case")} icon={<Plus size={16} />}>Open new case</Button>}
+                {search && <Button tone="secondary" onClick={() => setSearch("")}>Clear search</Button>}
               </div>
             </div>
           )}
@@ -1515,11 +1529,14 @@ export function ConnectedReportPage({
           <Button tone="quiet" onClick={() => go("docket")}>
             Return to docket
           </Button>
-          <Button tone="quiet" onClick={() => go("campaign-editor")}>
+          <Button tone="quiet" disabled={!report} onClick={() => go("campaign-editor")}>
             Validate <Target size={14} />
           </Button>
-          <Button tone="quiet" onClick={() => go("exports")}>
+          <Button tone="quiet" disabled={!report} onClick={() => go("exports")}>
             Export <Download size={14} />
+          </Button>
+          <Button tone="quiet" disabled={!report} onClick={() => go("showcase-editor")}>
+            Create showcase <Globe2 size={14} />
           </Button>
         </div>
       </div>
@@ -2480,7 +2497,7 @@ export function ConnectedAnalyticsPage({
   );
 }
 
-export function ConnectedExportsPage({ reportId }: { reportId: string | null }) {
+export function ConnectedExportsPage({ reportId, go }: { reportId: string | null; go: (view: View) => void }) {
   const [exports, setExports] = useState<ExportRecord[]>([]);
   const [format, setFormat] = useState("csv");
   const [error, setError] = useState("");
@@ -2553,9 +2570,9 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
       <PageHeader
         eyebrow="EXPORT CENTER / PRIVATE JOBS"
         title="Report artifacts, prepared carefully."
-        description="Exports are versioned jobs. Download URLs are not exposed until a private storage worker marks the job ready."
+        description={reportId ? "Create a CSV or JSON file of this report. Your existing downloads stay below." : "Choose a report from your docket to create an export, or download a prepared file below."}
         actions={
-          <div className="form-actions">
+          reportId ? <div className="form-actions">
             <select
               aria-label="Export format"
               value={format}
@@ -2567,7 +2584,7 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
             <Button onClick={() => void create()} disabled={creating}>
               {creating ? "Creating" : "Create export"}
             </Button>
-          </div>
+          </div> : <Button onClick={() => go("docket")}>Choose a report <ArrowRight size={15} /></Button>
         }
       />
       {error && (
@@ -2577,7 +2594,7 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
       )}
       <section className="export-table">
         <header className="record-register-heading"><h2>Prepared files</h2><span>{loading ? "Loading" : `${exports.length} export jobs`}</span></header>
-        {loading ? <p className="record-loading" role="status">Loading export jobs…</p> : error ? null : exports.length ? (
+        {loading ? <p className="record-loading" role="status">Loading export jobs…</p> : exports.length ? (
           exports.map((job) => (
             <div className="export-row" key={job.id}>
               <div className="record-title">
@@ -2604,7 +2621,7 @@ export function ConnectedExportsPage({ reportId }: { reportId: string | null }) 
               </Button>
             </div>
           ))
-        ) : (
+        ) : error ? null : (
           <div className="empty-state">
             <Download size={20} />
             <div>

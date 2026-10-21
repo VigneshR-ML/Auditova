@@ -88,6 +88,65 @@ describe("public validation submission", () => {
 });
 
 describe("public account and navigation controls", () => {
+  it("locks duplicate signup requests and recovers from a rejected connection", async () => {
+    let rejectRequest: (reason: unknown) => void = () => undefined;
+    signUpMock.mockImplementationOnce(() => new Promise((_, reject) => { rejectRequest = reject; }));
+    render(<AuthPage go={vi.fn()} mode="sign-up" />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "test@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test-password" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    const form = screen.getByLabelText("Email").closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(signUpMock).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Email")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+    rejectRequest(new Error("network unavailable"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please try again");
+    expect(screen.getByLabelText("Email")).toHaveValue("test@example.com");
+    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+  });
+
+  it("ends successful signup with one explicit sign-in action", async () => {
+    signUpMock.mockResolvedValueOnce(null);
+    const go = vi.fn();
+    render(<AuthPage go={go} mode="sign-up" />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.submit(screen.getByLabelText("Email").closest("form")!);
+    expect(await screen.findByRole("status")).toHaveTextContent("Check your email");
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue to sign in" }));
+    expect(go).toHaveBeenCalledWith("sign-in");
+  });
+
+  it("does not apply new-password length rules to existing accounts", () => {
+    render(<AuthPage go={vi.fn()} mode="sign-in" />);
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("minlength");
+  });
+
+  it("allows decorative clouds to be paused without changing the form", () => {
+    const { container } = render(<AuthPage go={vi.fn()} mode="sign-up" />);
+    expect(container.querySelectorAll(".auth-clouds i")).toHaveLength(3);
+    expect(container.querySelector(".auth-clouds")).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Pause clouds" }));
+    expect(container.querySelector(".auth-clouds")).toHaveClass("is-paused");
+    expect(screen.getByRole("button", { name: "Resume clouds" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+  });
+
+  it("closes public navigation after choosing a destination or pressing Escape", () => {
+    const go = vi.fn();
+    render(<PublicHeader go={go} onOpenCommand={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open public navigation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Methodology" }));
+    expect(go).toHaveBeenCalledWith("methodology");
+    const menu = screen.getByRole("button", { name: "Open public navigation" });
+    fireEvent.click(menu);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Methodology" }), { key: "Escape" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveFocus();
+  });
+
   it("requires explicit Terms and Privacy acceptance before sign-up", () => {
     render(<AuthPage go={vi.fn()} mode="sign-up" />);
 

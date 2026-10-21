@@ -19,7 +19,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "./auth-provider";
 import { workspaceIdentityFor, IdentityAvatar } from "./workspace-identity";
@@ -87,7 +87,7 @@ export function AppSidebar({
           type="button"
           className="sidebar-close"
           onClick={close}
-          aria-label="Close sidebar"
+          aria-label="Close workspace navigation"
         >
           <X size={18} />
         </button>
@@ -111,7 +111,7 @@ export function AppSidebar({
       </nav>
       <div className="sidebar-bottom">
         <details className="workspace-account" onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}>
-        <summary className="account-chip">
+        <summary className="account-chip" aria-label={`Account menu for ${identity.name}`}>
           <IdentityAvatar identity={identity} />
           <div>
             <strong>{identity.name}</strong>
@@ -184,7 +184,7 @@ export function AppTopBar({
   return (
     <header className="app-topbar">
       <div className="app-crumb">
-        <button type="button" className="app-menu-button" onClick={onOpenMenu} aria-label="Open workspace navigation" aria-expanded={menuOpen} aria-controls="workspace-navigation">
+        <button type="button" className="app-menu-button" onClick={onOpenMenu} aria-label={menuOpen ? "Close workspace navigation" : "Open workspace navigation"} aria-expanded={menuOpen} aria-controls="workspace-navigation">
           <Menu size={19} />
         </button>
         <span>AUDITOVA</span>
@@ -192,10 +192,10 @@ export function AppTopBar({
         <strong>{crumbs[view] ?? "DOCKET"}</strong>
       </div>
       <div className="topbar-actions">
-        <button type="button" className="app-search" onClick={onOpenCommand}>
+        <button type="button" className="app-search" onClick={onOpenCommand} aria-label="Search workspace actions">
           <Search size={15} />
-          <span>Search cases, evidence, actions</span>
-          <kbd>⌘K</kbd>
+          <span>Find an action</span>
+          <kbd>⌘ / Ctrl K</kbd>
         </button>
         <button
           type="button"
@@ -229,13 +229,20 @@ export function AppShell({
   onOpenCommand: () => void;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const opener = shellRef.current?.querySelector<HTMLButtonElement>(".app-menu-button");
+    shellRef.current?.querySelector<HTMLButtonElement>(".workspace-navigation button")?.focus();
+    return () => opener?.focus();
+  }, [sidebarOpen]);
   useEffect(() => {
     function dismiss(event: KeyboardEvent) { if (event.key === "Escape") setSidebarOpen(false); }
     window.addEventListener("keydown", dismiss);
     return () => window.removeEventListener("keydown", dismiss);
   }, []);
   return (
-    <div className={cx("app-shell", sidebarOpen && "nav-open")}>
+    <div ref={shellRef} className={cx("app-shell", sidebarOpen && "nav-open")}>
       <div
         className={cx("sidebar-overlay", sidebarOpen && "show")}
         onClick={() => setSidebarOpen(false)}
@@ -252,7 +259,7 @@ export function AppShell({
           view={view}
           go={go}
           onOpenCommand={onOpenCommand}
-          onOpenMenu={() => setSidebarOpen(true)}
+          onOpenMenu={() => setSidebarOpen((open) => !open)}
           menuOpen={sidebarOpen}
         />
         {children}

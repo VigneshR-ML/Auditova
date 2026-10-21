@@ -82,7 +82,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   const [theme, setTheme] = useState<Theme>("light");
   const [commandOpen, setCommandOpen] = useState(false);
   const [toast, setToast] = useState("");
-  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const activeRunId = route.runId ?? null;
 
   /** `push` records a new entry for a user selection; `replace` keeps history. */
   const writeRoute = useCallback((next: WorkspaceRoute, replace: boolean) => {
@@ -135,7 +135,9 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
       return;
     }
     if (APP_VIEWS.has(next)) {
-      navigateWorkspace(next, next === "campaign-editor" ? { campaignId: null } : {});
+      navigateWorkspace(next, next === "new-case"
+        ? { caseId: null, reportId: null, campaignId: null, runId: null }
+        : next === "campaign-editor" ? { campaignId: null } : {});
       return;
     }
     openPublicView(next);
@@ -184,13 +186,12 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   }, [route, writeRoute]);
 
   function openRun(runId: string, caseId: string | null = null) {
-    setActiveRunId(runId);
-    navigateWorkspace("proceedings", { caseId });
+    navigateWorkspace("proceedings", { caseId, runId, reportId: null, campaignId: null });
   }
 
   function openReport(reportId: string | null, caseId: string | null = null) {
     if (!reportId) return;
-    navigateWorkspace("report", { caseId, reportId });
+    navigateWorkspace("report", { caseId, reportId, ...(route.runId ? { runId: null } : {}) });
   }
 
   function openCampaign(campaign: { id: string; caseId?: string; reportId?: string }) {
@@ -204,7 +205,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   function renderPublic() {
     if (view === "landing") return <LandingEmbed go={go} />;
     if (view === "sign-in" || view === "sign-up") {
-      return <AuthPage go={go} mode={view} />;
+      return <AuthPage key={view} go={go} mode={view} />;
     }
     if (view === "validation-public") return <PublicValidationPage />;
 
@@ -227,7 +228,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   function renderAppPage() {
     switch (view) {
       case "docket":
-        return <ConnectedDocketPage go={go} onOpenReport={openReport} />;
+        return <ConnectedDocketPage go={go} onOpenReport={openReport} runId={activeRunId} />;
       case "new-case":
         return (
           <ConnectedNewCasePage
@@ -239,6 +240,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
       case "proceedings":
         return (
           <ConnectedProceedingsPage
+            key={activeRunId ?? "no-run"}
             go={go}
             runId={activeRunId}
             onReportReady={openReport}
@@ -247,13 +249,14 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
       case "report":
         return (
           <ConnectedReportPage
+            key={activeReportId ?? "no-report"}
             go={go}
             reportId={activeReportId}
             onSelectionResolved={syncSelection}
           />
         );
       case "compare":
-        return <ConnectedComparePage onOpenReport={openReport} />;
+        return <ConnectedComparePage onOpenReport={openReport} go={go} />;
       case "validation":
         return (
           <ConnectedValidationPage go={go} onOpenCampaign={openCampaign} />
@@ -291,7 +294,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
           <ConnectedShowcaseEditorPage go={go} reportId={activeReportId} />
         );
       case "exports":
-        return <ConnectedExportsPage reportId={activeReportId} />;
+        return <ConnectedExportsPage reportId={activeReportId} go={go} />;
       case "usage":
         return <ConnectedUsagePage go={go} />;
       case "billing":
@@ -303,7 +306,7 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
       case "design-system":
         return <DesignSystemPage />;
       default:
-        return <ConnectedDocketPage go={go} onOpenReport={openReport} />;
+        return <ConnectedDocketPage go={go} onOpenReport={openReport} runId={activeRunId} />;
     }
   }
 

@@ -3,6 +3,7 @@ import { APP_VIEWS, type View } from "./auditova-types";
 const EMPTY_SELECTION = "_";
 
 export type WorkspaceRoute = {
+  runId?: string | null;
   caseId: string | null;
   reportId: string | null;
   campaignId: string | null;
@@ -11,10 +12,10 @@ export type WorkspaceRoute = {
 
 export type WorkspaceSelection = Pick<
   WorkspaceRoute,
-  "caseId" | "reportId" | "campaignId"
+  "caseId" | "reportId" | "campaignId" | "runId"
 >;
 
-export type WorkspaceTabQuery = { tab?: string | string[] } | undefined;
+export type WorkspaceTabQuery = { tab?: string | string[]; run?: string | string[] } | undefined;
 
 const LANDING_ROUTE: WorkspaceRoute = {
   caseId: null,
@@ -67,20 +68,28 @@ export function workspaceTabFromQuery(query: WorkspaceTabQuery) {
   return Array.isArray(tab) ? tab[0] ?? null : tab ?? null;
 }
 
+export function workspaceRunFromQuery(query: WorkspaceTabQuery) {
+  const run = query?.run;
+  return (Array.isArray(run) ? run[0] : run) || null;
+}
+
 export function workspaceRouteFromParts({
   caseId,
   reportId,
   campaignId,
   tab,
+  runId,
 }: {
   caseId?: string;
   reportId?: string;
   campaignId?: string;
   tab?: string | null;
+  runId?: string | null;
 }): WorkspaceRoute {
   const campaign = selectionFromSegment(campaignId);
 
   return {
+    ...(runId ? { runId } : {}),
     caseId: selectionFromSegment(caseId),
     reportId: selectionFromSegment(reportId),
     campaignId: campaign,
@@ -105,11 +114,13 @@ export function workspaceRouteFromLocation(
     reportId: match[2],
     campaignId: match[3],
     tab: new URLSearchParams(location.search).get("tab"),
+    runId: new URLSearchParams(location.search).get("run"),
   });
 }
 
 export function workspaceHref(route: WorkspaceRoute) {
   const search = new URLSearchParams({ tab: route.view });
+  if (route.runId) search.set("run", route.runId);
   return `/w/${selectionSegment(route.caseId)}/r/${selectionSegment(route.reportId)}/c/${selectionSegment(route.campaignId)}?${search}`;
 }
 
@@ -125,6 +136,7 @@ export function workspaceRouteFromSelection(
   selection: Partial<WorkspaceSelection>,
 ): WorkspaceRoute {
   return {
+    ...(route.runId || "runId" in selection ? { runId: "runId" in selection ? selection.runId ?? null : route.runId } : {}),
     caseId: "caseId" in selection ? selection.caseId ?? null : route.caseId,
     reportId: "reportId" in selection ? selection.reportId ?? null : route.reportId,
     campaignId: "campaignId" in selection ? selection.campaignId ?? null : route.campaignId,
@@ -137,6 +149,7 @@ export function isSameWorkspaceRoute(left: WorkspaceRoute, right: WorkspaceRoute
     left.caseId === right.caseId &&
     left.reportId === right.reportId &&
     left.campaignId === right.campaignId &&
+    (left.runId ?? null) === (right.runId ?? null) &&
     left.view === right.view
   );
 }

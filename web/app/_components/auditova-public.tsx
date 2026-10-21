@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "./auth-provider";
 import {
   PLAN_INCLUDED,
@@ -44,7 +44,12 @@ export function PublicHeader({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="public-header">
+    <header className="public-header" onKeyDown={(event) => {
+      if (event.key === "Escape" && open) {
+        setOpen(false);
+        event.currentTarget.querySelector<HTMLButtonElement>(".mobile-menu")?.focus();
+      }
+    }}>
       <div className="pc-shell">
       <button
         className="public-logo"
@@ -68,6 +73,7 @@ export function PublicHeader({
         id="public-navigation"
         className={cx("public-nav", open && "public-nav-open")}
         aria-label="Public navigation"
+        onClick={(event) => { if ((event.target as HTMLElement).closest("button")) setOpen(false); }}
       >
         <button type="button" onClick={() => go("landing")}>
           Product
@@ -84,6 +90,7 @@ export function PublicHeader({
         <button type="button" onClick={() => go("pricing")}>
           Pricing
         </button>
+        <button className="mobile-sign-in" type="button" onClick={() => go("sign-in")}>Sign in</button>
       </nav>
       <div className="public-actions">
         <button
@@ -895,34 +902,48 @@ export function AuthPage({
   const [submitting, setSubmitting] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [cloudsPaused, setCloudsPaused] = useState(false);
+  const inFlight = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current || notice || !configured) return;
     setError("");
     setNotice("");
     if (isSignUp && !acceptedLegal) {
       setError("Accept the Terms and Privacy Notice to create an account.");
       return;
     }
+    inFlight.current = true;
     setSubmitting(true);
-    const message = isSignUp
-      ? await signUp(email, password)
-      : await signIn(email, password);
-    setSubmitting(false);
-    if (message) {
-      setError(message);
-      return;
+    try {
+      const message = isSignUp
+        ? await signUp(email.trim(), password)
+        : await signIn(email.trim(), password);
+      if (message) {
+        setError(message);
+        return;
+      }
+      if (isSignUp) {
+        setPassword("");
+        setNotice("Check your email to confirm your account before signing in. If it has not arrived, check your spam folder.");
+        return;
+      }
+      go("docket", true);
+    } catch {
+      setError("We could not connect. Your details are still here. Please try again.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
     }
-    if (isSignUp) {
-      setNotice("Check your email to confirm your account before signing in.");
-      return;
-    }
-    go("docket", true);
   }
 
   return (
     <div className="auth-page">
       <section className="auth-principle">
+        <span className={cx("auth-clouds", cloudsPaused && "is-paused")} aria-hidden="true">
+          <i /><i /><i />
+        </span>
         <button type="button" className="auth-brand" onClick={() => go("landing")} aria-label="Auditova home"><Logo /></button>
         <div className="auth-story">
           <span className="auth-kicker">A LITTLE LESS GUESSWORK</span>
@@ -936,6 +957,9 @@ export function AuthPage({
           </div>
         </div>
         <small>KEEP THE CURIOSITY. CHECK THE EVIDENCE.</small>
+        <button type="button" className="auth-motion-toggle" aria-pressed={cloudsPaused} onClick={() => setCloudsPaused(!cloudsPaused)}>
+          {cloudsPaused ? "Resume clouds" : "Pause clouds"}
+        </button>
       </section>
       <section className="auth-form-panel">
         <button
@@ -972,7 +996,7 @@ export function AuthPage({
               {notice}
             </p>
           )}
-          <form onSubmit={submit}>
+          {notice ? <Button onClick={() => go("sign-in")}>Continue to sign in <ArrowRight size={15} /></Button> : <form onSubmit={submit} aria-busy={submitting}>
             <label>
               Email
               <input
@@ -982,6 +1006,7 @@ export function AuthPage({
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@company.com"
                 autoComplete="email"
+                disabled={submitting}
               />
             </label>
             <label htmlFor="auth-password">
@@ -996,7 +1021,8 @@ export function AuthPage({
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••••••"
                 autoComplete={isSignUp ? "new-password" : "current-password"}
-                minLength={8}
+                minLength={isSignUp ? 8 : undefined}
+                disabled={submitting}
                 aria-describedby={isSignUp ? "auth-password-hint" : undefined}
               />
               <button type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(!passwordVisible)}>
@@ -1011,31 +1037,33 @@ export function AuthPage({
                   checked={acceptedLegal}
                   onChange={(event) => setAcceptedLegal(event.target.checked)}
                   required
+                  disabled={submitting}
                 />
                 <span>
-                  I agree to the <Link href="/terms">Terms</Link> and acknowledge the{" "}
-                  <Link href="/privacy">Privacy Notice</Link>.
+                  I agree to the <Link href="/terms" target="_blank" rel="noreferrer">Terms</Link> and acknowledge the{" "}
+                  <Link href="/privacy" target="_blank" rel="noreferrer">Privacy Notice</Link> (open in new tabs).
                 </span>
               </label>
             )}
             <Button type="submit" disabled={submitting || !configured || (isSignUp && !acceptedLegal)}>
               {submitting
-                ? "Submitting"
+                ? isSignUp ? "Creating account…" : "Signing in…"
                 : isSignUp
                   ? "Create account"
                   : "Sign in"}{" "}
               <ArrowRight size={15} />
             </Button>
-          </form>
-          <p className="auth-switch">
+          </form>}
+          {!notice && <p className="auth-switch">
             {isSignUp ? "Already have an account?" : "New to Auditova?"}{" "}
             <button
               type="button"
+              disabled={submitting}
               onClick={() => go(isSignUp ? "sign-in" : "sign-up")}
             >
               {isSignUp ? "Sign in" : "Create an account"}
             </button>
-          </p>
+          </p>}
         </div>
       </section>
     </div>

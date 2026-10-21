@@ -11,15 +11,17 @@ export function WorkspacePlatformPage({
   reportId,
   campaignId,
   tab,
+  runId,
 }: {
   caseId?: string;
   reportId?: string;
   campaignId?: string;
   tab?: string | null;
+  runId?: string | null;
 }) {
   return (
     <AuditovaPlatform
-      initialWorkspace={workspaceRouteFromParts({ caseId, reportId, campaignId, tab })}
+      initialWorkspace={workspaceRouteFromParts({ caseId, reportId, campaignId, tab, runId })}
     />
   );
 }

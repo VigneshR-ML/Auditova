@@ -48,9 +48,9 @@ export function CommandPalette({
       icon: <Download size={16} />,
     },
     {
-      label: "Design system",
-      detail: "View shared visual components",
-      view: "design-system",
+      label: "Account settings",
+      detail: "Manage your profile and account",
+      view: "account",
       icon: <Settings2 size={16} />,
     },
   ];
@@ -120,6 +120,7 @@ export function CommandPalette({
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
     >
       <div className="command-palette">
         <div className="command-input">

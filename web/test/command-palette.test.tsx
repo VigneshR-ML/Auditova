@@ -5,6 +5,15 @@ import { CommandPalette } from "@/app/_components/auditova-command-palette";
 afterEach(cleanup);
 
 describe("command palette", () => {
+  it("offers account settings instead of a developer specimen and dismisses on backdrop click", () => {
+    const close = vi.fn();
+    render(<CommandPalette close={close} go={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /account settings/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /design system/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("dialog"));
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("filters actions and opens the selected action from the keyboard", () => {
     const close = vi.fn();
     const go = vi.fn();

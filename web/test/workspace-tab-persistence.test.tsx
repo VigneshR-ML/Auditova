@@ -124,6 +124,24 @@ afterEach(() => {
 });
 
 describe("workspace tab parsing", () => {
+  it("restores a research run after a page reload and makes it resumable from the docket", async () => {
+    apiMock.mockImplementation((path: string) => {
+      if (path === "runs/run-1") return Promise.resolve({ id: "run-1", caseId: "case-1", status: "completed", sourcePlan: [], stages: [], coverageStatus: "complete", artifactId: "report-1", error: null });
+      if (path === "billing/entitlement") return Promise.resolve(entitlementFixture());
+      return Promise.resolve([]);
+    });
+    visit("/w/case-1/r/_/c/_?tab=proceedings&run=run-1");
+    render(<AuditovaPlatform />);
+    await screen.findByRole("heading", { name: "The report is ready." });
+    expect(apiMock).toHaveBeenCalledWith("runs/run-1");
+    fireEvent.click(screen.getByRole("button", { name: "Return to docket" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resume research run" }));
+    expect(currentUrl()).toContain("tab=proceedings&run=run-1");
+    await screen.findByRole("heading", { name: "The report is ready." });
+    fireEvent.click(screen.getByRole("button", { name: /^New case$/ }));
+    expect(currentUrl()).toBe("/w/_/r/_/c/_?tab=new-case");
+  });
+
   it("resolves every documented tab to a real workspace view", () => {
     expect(workspaceRouteFromParts({ tab: null }).view).toBe("docket");
     expect(workspaceRouteFromParts({ tab: "report" }).view).toBe("report");
