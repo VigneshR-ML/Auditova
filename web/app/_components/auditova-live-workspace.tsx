@@ -183,6 +183,7 @@ export function ConnectedComparePage({
   onOpenReport: (reportId: string, caseId?: string) => void;
   go: (view: View) => void;
 }) {
+  const [limit, setLimit] = useState(0);
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [comparison, setComparison] = useState<ReportComparison | null>(null);
@@ -196,14 +197,17 @@ export function ConnectedComparePage({
 
   useEffect(() => {
     let active = true;
-    void api<CaseSummary[]>("cases")
-      .then((data) => {
+    void Promise.all([api<CaseSummary[]>("cases"), api<Entitlement>("billing/entitlement")])
+      .then(([data, entitlement]) => {
         if (!active) return;
+        const capabilities = entitlement.capabilities ?? [];
+        const maximum = capabilities.includes("compare.10") ? 10 : capabilities.includes("compare.3") ? 3 : 0;
+        setLimit(maximum);
         setCases(data);
         setSelectedIds(
           data
             .filter((item) => item.latestReport)
-            .slice(0, 3)
+            .slice(0, Math.min(3, maximum))
             .flatMap((item) => item.latestReport?.id ?? []),
         );
       })
@@ -265,8 +269,8 @@ export function ConnectedComparePage({
         title="Tradeoffs stay visible."
         description="Comparison uses only immutable reports owned by your account. A higher score never overrides weaker confidence or evidence coverage."
         actions={
-          <label className="compare-picker">Add a report (up to 3)
-            <select value="" disabled={loading || selectedIds.length >= 3 || selectedIds.length === reportedCases.length}
+          <label className="compare-picker">Add a report (up to {limit})
+            <select value="" disabled={loading || selectedIds.length >= limit || selectedIds.length === reportedCases.length}
               onChange={(event) => { if (event.target.value) selectReports([...selectedIds, event.target.value]); }}>
               <option value="">Choose a report</option>
               {reportedCases.filter((item) => !selectedIds.includes(item.latestReport!.id)).map((item) => (
@@ -279,8 +283,9 @@ export function ConnectedComparePage({
       {error && <p className="auth-error" role="alert">{error}</p>}
       {error && selectedIds.length >= 2 && <Button tone="secondary" onClick={() => { setError(""); setAttempt((value) => value + 1); }}>Retry comparison</Button>}
       {loading && <p role="status">Loading your reports…</p>}
+      {!loading && !error && limit === 0 && <p>Your plan does not include report comparison. <Button tone="secondary" onClick={() => go("billing")}>View plans</Button></p>}
       {!loading && !error && selectedIds.length >= 2 && !comparison && <p role="status">Comparing the selected reports…</p>}
-      {!loading && selectedIds.length === 1 && <p role="status">Add one more report to compare. You can compare up to three.</p>}
+      {!loading && selectedIds.length === 1 && <p role="status">Add one more report to compare. You can compare up to {limit}.</p>}
       {selectedCases.length ? (
         <section className="compare-selection" aria-label="Selected reports">
           {selectedCases.map((item) => (
@@ -300,7 +305,7 @@ export function ConnectedComparePage({
             </div>
           ))}
         </section>
-      ) : !loading && !error ? (
+      ) : !loading && !error && limit > 0 ? (
         <div className="empty-state">
           <Table2 size={20} />
           <div>
@@ -2499,7 +2504,10 @@ export function ConnectedAnalyticsPage({
 
 export function ConnectedExportsPage({ reportId, go }: { reportId: string | null; go: (view: View) => void }) {
   const [exports, setExports] = useState<ExportRecord[]>([]);
-  const [format, setFormat] = useState("csv");
+  const [format, setFormat] = useState("");
+  const [formats, setFormats] = useState<string[]>([]);
+  const [planLoading, setPlanLoading] = useState(true);
+  const [planError, setPlanError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -2511,6 +2519,18 @@ export function ConnectedExportsPage({ reportId, go }: { reportId: string | null
       setError(apiMessage(requestError));
     }
   }
+  useEffect(() => {
+    let active = true;
+    void api<Entitlement>("billing/entitlement").then((entitlement) => {
+      if (!active) return;
+      const allowed = ["csv", "json"].filter(value => entitlement.capabilities?.includes(`export.${value}`));
+      setFormats(allowed);
+      setFormat(allowed[0] ?? "");
+    }).catch(() => {
+      if (active) setPlanError("We could not verify your export permissions. Reload to try again. Existing downloads remain available.");
+    }).finally(() => { if (active) setPlanLoading(false); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     let active = true;
     void api<ExportRecord[]>("exports")
@@ -2538,6 +2558,7 @@ export function ConnectedExportsPage({ reportId, go }: { reportId: string | null
       setError("Open a report before creating an export.");
       return;
     }
+    if (creating || !formats.includes(format)) return;
     setCreating(true);
     setError("");
     try {
@@ -2572,14 +2593,13 @@ export function ConnectedExportsPage({ reportId, go }: { reportId: string | null
         title="Report artifacts, prepared carefully."
         description={reportId ? "Create a CSV or JSON file of this report. Your existing downloads stay below." : "Choose a report from your docket to create an export, or download a prepared file below."}
         actions={
-          reportId ? <div className="form-actions">
+          reportId ? planLoading ? <span role="status">Checking export permissions…</span> : planError ? null : !formats.length ? <Button onClick={() => go("billing")}>View export plans</Button> : <div className="form-actions">
             <select
               aria-label="Export format"
               value={format}
               onChange={(event) => setFormat(event.target.value)}
               >
-                <option value="csv">CSV</option>
-                <option value="json">JSON</option>
+                {formats.map(value => <option key={value} value={value}>{value.toUpperCase()}</option>)}
               </select>
             <Button onClick={() => void create()} disabled={creating}>
               {creating ? "Creating" : "Create export"}
@@ -2587,6 +2607,7 @@ export function ConnectedExportsPage({ reportId, go }: { reportId: string | null
           </div> : <Button onClick={() => go("docket")}>Choose a report <ArrowRight size={15} /></Button>
         }
       />
+      {planError && <p className="auth-error" role="alert">{planError}</p>}
       {error && (
         <p className="auth-error" role="alert">
           {error}

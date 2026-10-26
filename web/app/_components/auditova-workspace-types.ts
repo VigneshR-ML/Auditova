@@ -21,6 +21,7 @@ export type CaseSummary = {
 };
 
 export type Entitlement = {
+  capabilities?: string[];
   allowance: number;
   remaining: number;
   reserved: number;

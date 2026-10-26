@@ -1054,6 +1054,7 @@ export function AuthPage({
               <ArrowRight size={15} />
             </Button>
           </form>}
+          <p className="auth-switch"><Link href="/auth/recovery">{isSignUp ? "Need a new confirmation email?" : "Forgot your password?"}</Link></p>
           {!notice && <p className="auth-switch">
             {isSignUp ? "Already have an account?" : "New to Auditova?"}{" "}
             <button

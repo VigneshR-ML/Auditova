@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import type { View } from "./auditova-types";
+import { trackEvent } from "@/lib/analytics";
 
 const LANDING_VIEWS = new Set<View>([
   "new-case", "sign-in", "sign-up", "pricing", "sources",
@@ -21,6 +22,10 @@ export function LandingEmbed({ go }: { go: (view: View) => void }) {
       ) return;
 
       const message = event.data as { type?: unknown; view?: unknown };
+      if (message.type === "auditova:landing:waitlist-success") {
+        trackEvent("waitlist_joined", { source: "landing" });
+        return;
+      }
       if (
         message.type !== "auditova:landing:navigate" ||
         typeof message.view !== "string" ||

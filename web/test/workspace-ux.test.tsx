@@ -11,6 +11,7 @@ const cases = ["Alpha", "Beta", "Gamma", "Delta"].map((title, index) => ({
   id: `case-${index}`, title, updatedAt: "2026-10-20T00:00:00Z", cacheMode: "allow",
   latestReport: { id: `report-${index}`, freshUntil: "2026-11-20T00:00:00Z", summary: { verdict: "validate", confidence: 80, opportunity: 70, evidenceCount: 8 } },
 }));
+const pro = { capabilities: ["compare.3", "export.csv"] };
 const comparison = { reports: cases.slice(0, 3).map((item) => ({ ...item.latestReport, version: 1, citationAuditBps: 10000 })) };
 beforeEach(() => { apiMock.mockReset(); });
 afterEach(cleanup);
@@ -26,7 +27,7 @@ describe("workspace task paths", () => {
   });
 
   it("offers a report chooser instead of a broken export action", async () => {
-    apiMock.mockResolvedValue([]);
+    apiMock.mockImplementation((path: string) => Promise.resolve(path === "billing/entitlement" ? pro : []));
     const go = vi.fn();
     render(<ConnectedExportsPage reportId={null} go={go} />);
     fireEvent.click(screen.getByRole("button", { name: /choose a report/i }));
@@ -36,12 +37,12 @@ describe("workspace task paths", () => {
   });
 
   it("retains prepared exports when a new export fails", async () => {
-    apiMock.mockImplementation((path: string) => path === "exports" ? Promise.resolve([
+    apiMock.mockImplementation((path: string) => path === "billing/entitlement" ? Promise.resolve(pro) : path === "exports" ? Promise.resolve([
       { id: "export-1", reportId: "report-1", format: "csv", status: "ready", createdAt: "2026-10-20" },
     ]) : Promise.reject(new Error("Export unavailable")));
     render(<ConnectedExportsPage reportId="report-1" go={vi.fn()} />);
     await screen.findByText("CSV export");
-    fireEvent.click(screen.getByRole("button", { name: "Create export" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create export" }));
     await screen.findByRole("alert");
     expect(screen.getByText("CSV export")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
@@ -65,7 +66,7 @@ describe("workspace task paths", () => {
   });
 
   it("lets users choose the exact comparison report and clears stale results", async () => {
-    apiMock.mockImplementation((path: string) => Promise.resolve(path === "cases" ? cases : comparison));
+    apiMock.mockImplementation((path: string) => Promise.resolve(path === "billing/entitlement" ? pro : path === "cases" ? cases : comparison));
     render(<ConnectedComparePage onOpenReport={vi.fn()} go={vi.fn()} />);
     await screen.findByRole("table");
     apiMock.mockImplementation(() => new Promise(() => {}));
@@ -92,6 +93,31 @@ describe("workspace task paths", () => {
     await waitFor(() => expect(create).toBeEnabled());
     fireEvent.click(create);
     expect(go).toHaveBeenCalledWith("showcase-editor");
+  });
+
+  it("allows an Ultra user to add a fourth report", async () => {
+    apiMock.mockImplementation((path: string) => Promise.resolve(path === "billing/entitlement" ? { capabilities: ["compare.10"] } : path === "cases" ? cases : comparison));
+    render(<ConnectedComparePage onOpenReport={vi.fn()} go={vi.fn()} />);
+    const picker = await screen.findByRole("combobox", { name: "Add a report (up to 10)" });
+    expect(picker).toBeEnabled();
+    fireEvent.change(picker, { target: { value: "report-3" } });
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith("reports/compare", expect.objectContaining({ body: JSON.stringify({ reportIds: ["report-0", "report-1", "report-2", "report-3"] }) })));
+  });
+
+  it("only offers export formats allowed by the plan", async () => {
+    apiMock.mockImplementation((path: string) => Promise.resolve(path === "billing/entitlement" ? pro : []));
+    render(<ConnectedExportsPage reportId="report-1" go={vi.fn()} />);
+    await screen.findByRole("button", { name: "Create export" });
+    expect(screen.getByRole("option", { name: "CSV" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "JSON" })).not.toBeInTheDocument();
+  });
+
+  it("keeps downloads available when plan verification fails", async () => {
+    apiMock.mockImplementation((path: string) => path === "billing/entitlement" ? Promise.reject(new Error("Offline")) : Promise.resolve([{ id: "export-1", reportId: "report-1", format: "csv", status: "ready", createdAt: "2026-10-20" }]));
+    render(<ConnectedExportsPage reportId="report-1" go={vi.fn()} />);
+    await screen.findByRole("alert");
+    expect(await screen.findByRole("button", { name: "Download" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Create export" })).not.toBeInTheDocument();
   });
 
   it("moves focus into mobile navigation and returns it on Escape", async () => {

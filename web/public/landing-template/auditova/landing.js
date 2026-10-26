@@ -96,13 +96,16 @@
   });
   const sheets=[...document.querySelectorAll('.report-sheet')];const links=[...document.querySelectorAll('[data-report-link]')];const summary=document.querySelector('.report-summary');let queued=false;
   const clamp=x=>Math.max(0,Math.min(1,x));
-  function sync(){queued=false;const height=innerHeight;
+ function sync(){queued=false;const height=innerHeight;const maxScroll=Math.max(0,document.documentElement.scrollHeight-height);
     targets.forEach(target=>{
       const {el,words}=target;
       const box=el.getBoundingClientRect();
-      const position=el.closest('#hero-title')?scrollY/160:(height*.86-box.top)/(height*.35);
-      // A blank mask, not a gray duplicate. Keep already-read words visible.
-      const progress=reduced.matches?1:scrollY>1?Math.max(target.revealed,clamp(position)):0;
+   const top=box.top+scrollY;
+   const start=Math.max(0,Math.min(top-height*.86,maxScroll-height*.35));
+   const end=Math.min(maxScroll,Math.max(start+1,top-height*.51));
+   const position=end<=start?1:(scrollY-start)/(end-start);
+   // The hero is readable immediately. Lower headings finish before the page ends.
+   const progress=reduced.matches||el.closest('#hero-title')?1:Math.max(target.revealed,clamp(position));
       target.revealed=progress;
       words.forEach((word,i)=>word.style.setProperty('--word-fill',(clamp(progress*words.length-i)*100).toFixed(1)+'%'));
     });
@@ -110,9 +113,10 @@
     sheets.forEach((sheet,i)=>sheet.classList.toggle('is-reading',i===current));links.forEach((link,i)=>{if(i===current)link.setAttribute('aria-current','step');else link.removeAttribute('aria-current');});
   }
   function schedule(){if(!queued){queued=true;requestAnimationFrame(sync);}}
-  function measure(){summary.style.setProperty('--report-summary-height',Math.ceil(summary.getBoundingClientRect().height)+'px');schedule();}
+ function measure(){if(summary)summary.style.setProperty('--report-summary-height',Math.ceil(summary.getBoundingClientRect().height)+'px');schedule();}
   addEventListener('scroll',schedule,{passive:true});addEventListener('resize',measure,{passive:true});reduced.addEventListener('change',schedule);
-  if('ResizeObserver' in window)new ResizeObserver(measure).observe(summary);measure();
+ if('ResizeObserver' in window&&summary)new ResizeObserver(measure).observe(summary);measure();
+ document.fonts?.ready.then(measure);
 })();
 
 /* Calm, random intervals; no repeats, announcements, or hidden-tab timers. */

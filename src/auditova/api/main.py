@@ -24,7 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from ..billing import BillingError, create_checkout_transaction, ensure_checkout_configured
 from ..config import settings
-from ..dispatch import dispatch_research_worker
+from ..dispatch import dispatch_export_worker, dispatch_research_worker
 from ..logging_utils import get_logger
 from ..security import (
     Principal,
@@ -701,6 +701,8 @@ async def create_export(
     job = await database.create_export(
         principal.user_id, report_id, payload.format, idempotency_key
     )
+    if job.status == "queued":
+        await dispatch_export_worker()
     return JSONResponse(
         status_code=202,
         content={

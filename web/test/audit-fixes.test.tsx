@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({
-  api: vi.fn().mockResolvedValue([]),
+  api: vi.fn().mockImplementation((path: string) => Promise.resolve(path === "billing/entitlement" ? { capabilities: ["export.csv", "export.json"] } : [])),
 }));
 
 vi.mock("@/app/_components/auth-provider", () => ({
@@ -17,10 +17,10 @@ import { AppSidebar } from "@/app/_components/auditova-workspace-shell";
 afterEach(cleanup);
 
 describe("audit fixes", () => {
-  it("offers only supported export formats", () => {
+  it("offers only supported export formats", async () => {
     render(<ConnectedExportsPage reportId="report-1" go={vi.fn()} />);
 
-    const format = screen.getByLabelText("Export format") as HTMLSelectElement;
+    const format = await screen.findByLabelText("Export format") as HTMLSelectElement;
     expect(Array.from(format.options, (option) => option.value)).toEqual(["csv", "json"]);
   });
 
