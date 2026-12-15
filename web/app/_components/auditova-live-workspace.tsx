@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useEffect, useEffectEvent, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/api";
+import { SITE_URL } from "@/lib/site-url";
 import { useAuth } from "./auth-provider";
 import { workspaceIdentityFor } from "./workspace-identity";
 import { PageHeader } from "./auditova-workspace-shell";
@@ -748,7 +749,7 @@ export function ConnectedNewCasePage({
     language: "en",
     constraints: [],
     excludedTerms: [],
-    requestedSources: ["openalex", "arxiv", "europe_pmc", "crossref"],
+    requestedSources: [],
     depth: "full",
     cacheMode: "allow",
   });
@@ -1971,7 +1972,7 @@ export function ConnectedCampaignEditorPage({
           proposedOutcome,
           qualificationQuestion,
           responseOptions: trimmedResponseOptions,
-          privacyUrl: "https://auditova.app/privacy",
+          privacyUrl: `${SITE_URL}/privacy`,
           primaryUnknown: primaryUnknown.trim(),
           successCondition: successCondition.trim(),
           killCondition: killCondition.trim(),

@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
     JUDGE_MODEL: str = "gpt-4o"
     GATE_MODEL: str = "gpt-4o-mini"
+    RELEVANCE_MIN: float = 0.3
+    PROXY_SHARED_SECRET: str = ""
     # Primary model provider. "groq" is free (no card) and OpenAI-compatible;
     # "openai" is the paid fallback. The chain in llm.chat_json tries the
     # primary first, then any other configured provider, then mock output.

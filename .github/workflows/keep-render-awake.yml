@@ -5,9 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/keep-render-awake.yml'
-  schedule:
-    # GitHub may delay scheduled runs, so allow enough time for a cold start.
-    - cron: "*/14 * * * *"
+  # No cron: a 14-minute schedule alone would use ~3,000 of the 2,000 free monthly
+  # Actions minutes. The web client retries through Render cold starts; run manually
+  # (or use an external uptime monitor) when a warm API is needed.
   workflow_dispatch:
 
 jobs:

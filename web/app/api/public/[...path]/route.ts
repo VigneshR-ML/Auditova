@@ -42,6 +42,14 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
     const headers = new Headers({ accept: "application/json" });
     const origin = request.headers.get("origin");
     if (origin) headers.set("origin", origin);
+    const clientIp =
+      request.headers.get("cf-connecting-ip") ||
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (clientIp) headers.set("x-auditova-client-ip", clientIp);
+    const clientUa = request.headers.get("user-agent");
+    if (clientUa) headers.set("x-auditova-client-ua", clientUa.slice(0, 200));
+    const proxySecret = process.env.AUDITOVA_PROXY_SECRET;
+    if (proxySecret) headers.set("x-auditova-proxy-secret", proxySecret);
     const idempotencyKey = request.headers.get("idempotency-key");
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
     const body = request.method === "POST" ? await request.text() : undefined;

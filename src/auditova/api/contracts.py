@@ -117,9 +117,16 @@ class PublicResponseInput(StrictModel):
 
 class WaitlistInput(StrictModel):
     email: str = Field(min_length=3, max_length=254)
-    useCase: str = Field(min_length=3, max_length=2_000)
+    useCase: str = Field(default="Not provided", min_length=3, max_length=2_000)
     consent: Literal[True]
     source: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9][a-z0-9_-]*$")
+
+    @field_validator("useCase", mode="before")
+    @classmethod
+    def default_use_case(cls, value: object) -> object:
+        if value is None or (isinstance(value, str) and len(value.strip()) < 3):
+            return "Not provided"
+        return value.strip() if isinstance(value, str) else value
 
     @field_validator("email")
     @classmethod

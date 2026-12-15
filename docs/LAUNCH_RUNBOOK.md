@@ -35,7 +35,7 @@ This runbook governs a Cloudflare-fronted `web`, one API service, scheduled rese
    supabase db push
    ```
 
-4. Confirm migrations `202609280001`, `202609290001`, `202609290002`, `202610020001`, `202610020002`, `202610030001`, and `202610040001` appear in `supabase_migrations.schema_migrations`.
+4. Confirm migrations `202609280001`, `202609290001`, `202609290002`, `202610020001`, `202610020002`, `202610030001`, `202610040001`, `202610060001`, `202610080001`, and `202612150001` appear in `supabase_migrations.schema_migrations`.
 5. In Storage, create bucket `auditova-private` with **Public bucket disabled**. Do not add anonymous read policies; the backend uses the service role and signed URLs.
 6. In Authentication, set Site URL to `https://app.<domain>` and add `https://app.<domain>/auth/callback` as an allowed redirect URL. Remove broad wildcard production redirects.
 7. Disable unused auth providers. Configure the production email provider before enabling email sign-in for customers.

@@ -16,6 +16,7 @@ from .models import PainCandidate
 from .normalize import (
     WTP_EXPLICIT,
     WTP_IMPLICIT,
+    _matches_excluded_term,
     _relevance_score,
     _signal_strength,
     extract_switching_friction,
@@ -139,6 +140,7 @@ async def mine_web(
     per_source = max(1, min(per_source, 25))
     query_budget = max_queries or 4
     query_budget = max(1, min(query_budget, 12))
+    excluded = [str(t) for t in (case_input or {}).get("excludedTerms", [])]
     seeds = await generate_seed_queries(niche, scope=case_input)
     seed_queries = [q.strip()[:500] for q in seeds[:query_budget] if q.strip()]
     # Seed templates are tuned for Reddit-style complaint queries and recall
@@ -177,7 +179,9 @@ async def mine_web(
                 except (ValidationError, ValueError, TypeError) as exc:
                     log.warning("web_item_skipped", source=source, query=query, error=str(exc))
                     continue
-                if pain:
+                if pain and not _matches_excluded_term(
+                    f"{pain.title}\n{pain.description}", excluded
+                ):
                     pains.append(pain)
     pains = dedup_and_aggregate(pains)
     if contacted:

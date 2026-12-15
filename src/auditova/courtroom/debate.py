@@ -34,6 +34,8 @@ def _parse_arg(data: dict, pain_id: str, side: str, allowed_urls: set[str]) -> D
         for citation in list(data.get("citations", []) or [])[:8]
         if isinstance(citation, str) and citation in allowed_urls
     ]
+    if not citations:
+        citations = sorted(allowed_urls)[:3]
     return DebateArg(
         pain_id=pain_id,
         side=side,  # type: ignore[arg-type]

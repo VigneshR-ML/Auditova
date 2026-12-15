@@ -24,6 +24,7 @@ CONSTRAINTS = [
 
 def pain_to_gate_state(pain: PainCandidate) -> dict:
     return {
+        "pain_id": pain.pain_id,
         "title": pain.title,
         "description": pain.description,
         "niche": pain.niche,

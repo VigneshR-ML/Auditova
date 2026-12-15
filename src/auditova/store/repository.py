@@ -689,10 +689,14 @@ class Database:
             )
             .with_for_update()
         )
-        if quota:
-            return quota
         subscription = await session.get(Subscription, user_id)
         plan = self._effective_plan(subscription)
+        if quota:
+            if PLAN_ALLOWANCES[plan] > quota.allowance:
+                quota.allowance = PLAN_ALLOWANCES[plan]
+                quota.plan_code = plan
+                await session.flush()
+            return quota
         quota = QuotaPeriod(
             id=str(uuid4()),
             user_id=user_id,

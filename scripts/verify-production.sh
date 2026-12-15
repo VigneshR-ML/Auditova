@@ -105,6 +105,10 @@ db_true "Auditova migration version 202610040001" \
   "select exists(select 1 from supabase_migrations.schema_migrations where version = '202610040001');"
 db_true "Auditova migration version 202610060001" \
   "select exists(select 1 from supabase_migrations.schema_migrations where version = '202610060001');"
+db_true "Auditova migration version 202610080001" \
+  "select exists(select 1 from supabase_migrations.schema_migrations where version = '202610080001');"
+db_true "Auditova migration version 202612150001" \
+  "select exists(select 1 from supabase_migrations.schema_migrations where version = '202612150001');"
 
 db_true "All migration tables" "
   with expected(name) as (values

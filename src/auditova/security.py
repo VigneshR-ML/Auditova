@@ -27,6 +27,9 @@ class SlidingWindowLimiter:
 
     def check(self, key: str, limit: int, window_seconds: int) -> bool:
         now = time.monotonic()
+        if len(self._buckets) > 10_000:
+            for stale in [k for k, b in self._buckets.items() if not b or b[-1] < now - 3_600]:
+                del self._buckets[stale]
         bucket = self._buckets[key]
         cutoff = now - window_seconds
         while bucket and bucket[0] <= cutoff:
@@ -89,6 +92,12 @@ async def require_user(request: Request) -> Principal:
         email=payload.get("email") if isinstance(payload.get("email"), str) else None,
         display_name=display_name if isinstance(display_name, str) else None,
     )
+    if len(_auth_cache) > 5_000:
+        now = time.monotonic()
+        for stale in [k for k, (exp, _) in _auth_cache.items() if exp <= now]:
+            del _auth_cache[stale]
+        if len(_auth_cache) > 5_000:
+            _auth_cache.clear()
     _auth_cache[cache_key] = (time.monotonic() + settings.AUTH_CACHE_SECONDS, principal)
     return principal
 
@@ -117,11 +126,31 @@ def require_internal_signature(request: Request, body: bytes) -> None:
         )
 
 
+def _trusted_proxy(request: Request) -> bool:
+    secret = settings.PROXY_SHARED_SECRET
+    supplied = request.headers.get("x-auditova-proxy-secret", "")
+    return bool(secret) and hmac.compare_digest(secret, supplied)
+
+
+def client_identity(request: Request) -> str:
+    """Real client IP; forwarded values are honoured only from the trusted web proxy."""
+    if _trusted_proxy(request):
+        forwarded = request.headers.get("x-auditova-client-ip", "").strip()[:64]
+        if forwarded:
+            return forwarded
+    return request.client.host if request.client else "unknown"
+
+
 def public_abuse_hash(request: Request, slug: str) -> str:
     if not settings.ABUSE_HASH_SECRET:
         raise _configuration_error("Public response protection is not configured.")
-    host = request.client.host if request.client else "unknown"
-    user_agent = request.headers.get("user-agent", "")[:200]
+    host = client_identity(request)
+    user_agent = (
+        request.headers.get("x-auditova-client-ua")
+        if _trusted_proxy(request)
+        else request.headers.get("user-agent")
+    ) or ""
+    user_agent = user_agent[:200]
     value = f"{slug}:{host}:{user_agent}".encode()
     return hmac.new(settings.ABUSE_HASH_SECRET.encode(), value, hashlib.sha256).hexdigest()
 

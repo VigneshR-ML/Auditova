@@ -12,6 +12,7 @@ from .models import PainCandidate, RawPost
 from .normalize import (
     WTP_EXPLICIT,
     WTP_IMPLICIT,
+    _matches_excluded_term,
     _relevance_score,
     _signal_strength,
     evidence_date,
@@ -233,6 +234,7 @@ async def mine_scholarly(
     query_budget = max_queries or settings.SCHOLARLY_MAX_QUERIES
     query_budget = max(1, min(query_budget, 12))
     user_agent, contact_email = scholarly_contact()
+    excluded = [str(t) for t in (case_input or {}).get("excludedTerms", [])]
     seeds = await generate_seed_queries(niche, scope=case_input)
     queries = seeds[:query_budget]
     all_pains: list[PainCandidate] = []
@@ -260,7 +262,7 @@ async def mine_scholarly(
         total_results += len(results)
         for result in results:
             pain = result_to_pain(result, niche, run_id, query)
-            if pain:
+            if pain and not _matches_excluded_term(f"{pain.title}\n{pain.description}", excluded):
                 all_pains.append(pain)
     all_pains = dedup_and_aggregate(all_pains)
     stats = {
