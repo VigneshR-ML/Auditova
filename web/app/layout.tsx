@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/site-url";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Auditova — Stress-test your startup idea against real public market evidence",
+    default: "Auditova — Stress-test startup ideas with market evidence",
     template: "%s | Auditova",
   },
   description:
