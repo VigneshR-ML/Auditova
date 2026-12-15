@@ -6,26 +6,35 @@ import { SITE_URL } from "@/lib/site-url";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Auditova | The Evidence Courtroom",
+    default: "Auditova — Stress-test your startup idea against real public market evidence",
     template: "%s | Auditova",
   },
   description:
-    "Auditova examines public evidence for and against product ideas and makes the unknowns explicit.",
+    "For solo founders, product managers, and researchers. Enter a one-line pitch or niche to get a cited For/Against market-validation report, competitor teardown, and explicit unknowns before you build.",
   applicationName: "Auditova",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: SITE_URL,
     siteName: "Auditova",
-    title: "Auditova | The Evidence Courtroom",
+    title: "Auditova — Stress-test your startup idea against real public market evidence",
     description:
-      "Examine public evidence for and against a product idea before investing in it.",
+      "Enter a one-line pitch or market niche. Get a cited For/Against market-validation dossier, competitor teardown, and explicit unknowns before you build.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Auditova — Evidence-backed startup idea validation",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "Auditova | The Evidence Courtroom",
+    card: "summary_large_image",
+    title: "Auditova — Stress-test your startup idea against real public market evidence",
     description:
-      "Examine public evidence for and against a product idea before investing in it.",
+      "Enter a one-line pitch or niche. Get a cited For/Against market-validation report and explicit unknowns before you build.",
+    images: ["/og-image.png"],
   },
 };
 

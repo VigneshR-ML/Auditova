@@ -40,7 +40,7 @@ export function LegalPageShell({
               Auditova is currently an early beta operated independently by an
               individual operator.
             </p>
-            <a href="mailto:support@auditova.app">support@auditova.app</a>
+            <a href="mailto:support@auditova.cloud">support@auditova.cloud</a>
           </aside>
           <article className="legal-document">{children}</article>
         </div>
