@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
+export const revalidate = 60;
+
 export default function TermsPage() {
   return (
     <LegalPageShell
