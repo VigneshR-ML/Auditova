@@ -1,26 +1,35 @@
 import { expect, test } from "@playwright/test";
 
-test("public landing presents the sample report, citations, and waitlist", async ({ page }) => {
+const landing = (page: import("@playwright/test").Page) =>
+  page.frameLocator('iframe[title="Auditova — evidence, research, and decisions"]');
+
+test("public landing presents the sample report and source registry", async ({ page }) => {
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: /Stress-test your startup idea/i }),
-  ).toBeVisible();
-  await expect(page.locator("#sample-verdict")).toBeVisible();
-  await expect(page.locator(".lp-report")).toContainText("CASE PC-0217");
-  expect(await page.locator(".lp-coverage-card").count()).toBeGreaterThanOrEqual(2);
-  await expect(page.locator("#waitlist")).toBeVisible();
+  const frame = landing(page);
+  await expect(frame.getByRole("heading", { name: /Before you build it/ })).toBeVisible();
+  await expect(frame.locator(".workspace-preview")).toBeVisible();
+  await expect(frame.locator(".confidence-value")).toHaveText("83%");
+  await expect(frame.locator(".confidence-demo")).toContainText("ILLUSTRATIVE SCORE");
+  await expect(frame.locator(".report-sheet")).toHaveCount(3);
+  await expect(frame.locator(".registry-card")).toHaveCount(4);
 });
 
-test("hero CTAs scroll to sample verdict and waitlist", async ({ page }) => {
+test("landing chapters navigate and requested header links are absent", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Inspect sample verdict/i }).click();
-  await expect(page.locator("#sample-verdict")).toBeInViewport();
-  await page.getByRole("button", { name: /Join early-access waitlist/i }).click();
-  await expect(page.locator("#waitlist")).toBeInViewport();
+  const frame = landing(page);
+  const hypothesis = frame.locator(".report-index a").nth(1);
+  await hypothesis.focus();
+  await page.keyboard.press("Enter");
+  await expect(frame.locator("#evidence-panel-1")).toBeInViewport();
+  await expect(frame.locator(".desktop-nav")).toHaveCount(0);
+  await expect(frame.locator(".site-header .sign-in")).toHaveCount(0);
+  await expect(frame.locator(".hero-footnote")).toHaveCount(0);
 });
 
-test("sign in action opens the sign in view", async ({ page }) => {
+test("embedded sign in action returns to the app route", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const frame = landing(page);
+  await frame.locator('a[data-app-view="sign-in"]').click();
   await expect(page.getByRole("heading", { name: "Return to your docket." })).toBeVisible();
 });
+

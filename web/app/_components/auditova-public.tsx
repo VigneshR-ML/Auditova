@@ -412,6 +412,7 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
 }
 
 export function PricingPage({ go }: { go: (view: View) => void }) {
+  const router = useRouter();
   const rows = [
     ["Fresh decision cycles", "1 / month", "10 / month", "40 / month"],
     ["Compatible research", "Included", "Included", "Included"],
@@ -447,10 +448,7 @@ export function PricingPage({ go }: { go: (view: View) => void }) {
           suffix="/ month"
           description="For individual founders conducting recurring research."
           action="Join waitlist"
-          onClick={() => {
-            go("landing");
-            setTimeout(() => document.querySelector("#waitlist")?.scrollIntoView({ behavior: "smooth" }), 50);
-          }}
+          onClick={() => router.push("/#waitlist")}
           recommended
         />
         <Plan
@@ -459,10 +457,7 @@ export function PricingPage({ go }: { go: (view: View) => void }) {
           suffix="/ month"
           description="For deep research, R&D intelligence, and heavier throughput."
           action="Join waitlist"
-          onClick={() => {
-            go("landing");
-            setTimeout(() => document.querySelector("#waitlist")?.scrollIntoView({ behavior: "smooth" }), 50);
-          }}
+          onClick={() => router.push("/#waitlist")}
         />
       </section>
       <section className="pricing-table-wrap">

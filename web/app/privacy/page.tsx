@@ -7,8 +7,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-export const revalidate = 60;
-
 export default function PrivacyPage() {
   return (
     <LegalPageShell
@@ -23,7 +21,7 @@ export default function PrivacyPage() {
           Auditova is an early beta operated independently by an individual
           operator. References to &quot;Auditova,&quot; &quot;we,&quot; or &quot;us&quot; in this notice mean
           that operator. Questions and privacy requests can be sent to{" "}
-          <a href="mailto:support@auditova.cloud">support@auditova.cloud</a>.
+          <a href="mailto:support@auditova.app">support@auditova.app</a>.
         </p>
       </section>
       <section>
@@ -67,7 +65,7 @@ export default function PrivacyPage() {
         <p>
           You may ask to access, correct, or delete information associated with
           you, or withdraw waitlist email consent, by contacting{" "}
-          <a href="mailto:support@auditova.cloud">support@auditova.cloud</a>. Some
+          <a href="mailto:support@auditova.app">support@auditova.app</a>. Some
           information may need to be retained for security, recordkeeping, or
           legal reasons. Rights vary by location.
         </p>

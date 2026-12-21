@@ -7,8 +7,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
 };
 
-export const revalidate = 60;
-
 export default function TermsPage() {
   return (
     <LegalPageShell
@@ -78,7 +76,7 @@ export default function TermsPage() {
           indirect, incidental, special, consequential, or lost-opportunity
           damages arising from use of the beta. Nothing in these terms excludes
           rights or liability that cannot legally be excluded. Questions can be
-          sent to <a href="mailto:support@auditova.cloud">support@auditova.cloud</a>.
+          sent to <a href="mailto:support@auditova.app">support@auditova.app</a>.
         </p>
         <p className="legal-effective">Effective: 29 September 2026</p>
       </section>

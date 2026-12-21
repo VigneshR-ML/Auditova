@@ -234,44 +234,22 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
         <DotMatrix count={56} className="hero-dots" />
         <div className="pc-shell lp-hero-shell">
           <div className="lp-hero-copy">
-              <span className="lp-eyebrow">FIG 01 / EVIDENCE-BACKED IDEA VALIDATION · EARLY BETA</span>
-              <h1>Stress-test your startup idea against real public market evidence before you build.</h1>
+              <span className="lp-eyebrow">FIG 01 / The evidence courtroom</span>
+              <h1>Put your idea on trial before you put money into it.</h1>
               <p className="lp-lede">
-                Built for solo founders, product managers, and early-stage researchers.
-                Enter a one-line pitch, PRD, or market niche — Auditova pulls live public
-                signals from Reddit, Hacker News, scholarly papers, and the web, argues
-                both sides, and returns a cited validation report with explicit unknowns.
+                Describe your idea. Auditova gathers public evidence, argues
+                both sides, and gives you a verdict with sources you can check.
               </p>
-              <ul className="lp-note" style={{ listStyle: "none", padding: 0, margin: "18px 0 24px", display: "grid", gap: 6, textTransform: "none", letterSpacing: "0.01em", fontSize: 13 }}>
-                <li><strong>Input → Output:</strong> One-line pitch or niche → Sourced For/Against dossier, risk verdict, and validation test.</li>
-                <li><strong>Why not ChatGPT or Perplexity:</strong> Generic chat summarizes and agrees with your framing. Auditova forces adversarial For vs. Against scoring, checks dated public URLs, and blocks claims without citations.</li>
-              </ul>
               <div className="lp-hero-actions">
-                <Button
-                  onClick={() => document.querySelector("#waitlist")?.scrollIntoView({ behavior: "smooth" })}
-                  icon={<ArrowRight size={16} />}
-                >
-                  Join early-access waitlist
+                <Button onClick={() => go("new-case")} icon={<ArrowUpRight size={16} />}>
+                  Open a case
                 </Button>
-                <Button
-                  tone="secondary"
-                  onClick={() => document.querySelector("#sample-verdict")?.scrollIntoView({ behavior: "smooth" })}
-                >
-                  Inspect sample verdict
+                <Button tone="secondary" onClick={() => go("showcase-public")}>
+                  How public records work
                 </Button>
               </div>
-              <p className="lp-note" style={{ marginTop: 14 }}>
-                Public early-access portal at app.auditova.cloud ·{" "}
-                <button
-                  type="button"
-                  onClick={() => go("new-case")}
-                  style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}
-                >
-                  Already invited? Sign in to open a case
-                </button>
-              </p>
             </div>
-            <div className="lp-preview" id="sample-verdict">
+            <div className="lp-preview">
               <div className="lp-preview-stack">
                 <div className="lp-preview-layers">
                   <div className="lp-stat lp-stat-confidence">
@@ -437,42 +415,42 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
                 </div>
                 <div className="lp-citation-row">
                   <div className="lp-citation-assert">
-                    <b>A-012 · FOR</b>
+                    <b>A-012</b>
                     <span>Manual follow-up persists outside accounting tools</span>
                   </div>
                   <p>
-                    Backed by two independent operator threads describing manual
-                    spreadsheet chasing alongside QuickBooks/Xero.
+                    Backed by E-031 and E-019: two independent sources, both
+                    describing the same workaround or pain.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
-                    <span className="lp-code lp-code-support">REDDIT r/digital_agency · 14 SEP 2026</span>
-                    <span className="lp-code lp-code-support">HACKER NEWS · 03 AUG 2026</span>
+                    <span className="lp-code lp-code-support">E-031</span>
+                    <span className="lp-code lp-code-support">E-019</span>
                   </div>
                 </div>
                 <div className="lp-citation-row">
                   <div className="lp-citation-assert">
-                    <b>A-021 · AGAINST</b>
+                    <b>A-021</b>
                     <span>Reminder automation already exists</span>
                   </div>
                   <p>
-                    Counter-evidence shows Xero, FreshBooks, and Harvest ship
-                    scheduled reminders out of the box — commoditizing basic nudges.
+                    One source disagrees (E-044). It is kept as a live
+                    counter-argument, not dropped from the packet.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
-                    <span className="lp-code lp-code-against">WEB DOCS / XERO &amp; HARVEST · 21 SEP 2026</span>
+                    <span className="lp-code lp-code-against">E-044</span>
                   </div>
                 </div>
                 <div className="lp-citation-row">
                   <div className="lp-citation-assert">
-                    <b>A-027 · EXPLICIT UNKNOWN</b>
-                    <span>Willingness to pay $49/mo for a standalone collector</span>
+                    <b>A-027</b>
+                    <span>Willingness to pay a dedicated product</span>
                   </div>
                   <p>
-                    No public proof confirms agencies will pay for a separate tool
-                    over built-in reminders. Next step: 7-day concierge landing test.
+                    No evidence supports this yet. It stays open as an explicit
+                    unknown.
                   </p>
                   <div className="lp-codes" style={{ marginTop: 10 }}>
-                    <span className="lp-code lp-code-quiet">EXPLICIT UNKNOWN · TEST FIRST</span>
+                    <span className="lp-code lp-code-quiet">UNKNOWN</span>
                   </div>
                 </div>
                 <div className="lp-citation-foot">
@@ -735,21 +713,16 @@ export function LandingPage({ go }: { go: (view: View) => void }) {
       <section className="lp-waitlist" id="waitlist">
         <div className="pc-shell lp-waitlist-grid">
           <div className="lp-waitlist-copy">
-            <span className="lp-eyebrow">FIG 10 / EARLY ACCESS WAITLIST</span>
-            <h2>Get priority access when the next beta wave opens.</h2>
+            <span className="lp-eyebrow">FIG 10 / PRIVATE BETA</span>
+            <h2>Join the next Auditova beta cohort.</h2>
             <p>
-              Auditova is an independent early beta built and operated by a solo
-              founder. No account or credit card is required to join. Tell us
-              what idea or market you want to stress-test — we prioritize
-              invites for builders with an active decision to make.
-            </p>
-            <p style={{ marginTop: 14 }}>
-              <strong>What happens next:</strong> You get instant confirmation
-              here, and when your cohort opens we email your private invite link
-              from <code>support@auditova.cloud</code>.
+              Auditova is an early beta run by one person. Tell us what you
+              need to investigate — we use that to decide who gets access next
+              as capacity opens up.
             </p>
             <span className="lp-waitlist-note">
-              No purchase required · Paid plans launch after private beta validation.
+              No purchase is required. Access and paid plans are not yet generally
+              available.
             </span>
           </div>
           <form className="lp-waitlist-form" onSubmit={joinWaitlist}>

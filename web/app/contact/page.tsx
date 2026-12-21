@@ -7,8 +7,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
 };
 
-export const revalidate = 60;
-
 export default function ContactPage() {
   return (
     <LegalPageShell
@@ -20,12 +18,12 @@ export default function ContactPage() {
         <span>01 / EMAIL</span>
         <h2>Contact the operator</h2>
         <p>
-          Email <a href="mailto:support@auditova.cloud">support@auditova.cloud</a>{" "}
+          Email <a href="mailto:support@auditova.app">support@auditova.app</a>{" "}
           for beta access questions, product feedback, account support, privacy
           requests, or legal notices.
         </p>
-        <a className="legal-contact-button" href="mailto:support@auditova.cloud">
-          EMAIL SUPPORT@AUDITOVA.CLOUD
+        <a className="legal-contact-button" href="mailto:support@auditova.app">
+          EMAIL SUPPORT@AUDITOVA.APP
         </a>
       </section>
       <section>
