@@ -7,15 +7,12 @@ export const metadata = { title: 'Reset your password' };
 export default function ForgotPage() {
   return (
     <AuthShell
-      eyebrow="Password help"
+      eyebrow="PASSWORD HELP"
       title="Forgot your password?"
       subtitle="Enter the email on your account and we’ll send a single-use link to choose a new one."
       footer={
         <>
-          Remembered it?{' '}
-          <Link href="/login" className="font-semibold text-oxblood hover:underline">
-            Back to sign in
-          </Link>
+          Remembered it? <Link href="/login">Back to sign in</Link>
         </>
       }
     >

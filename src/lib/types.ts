@@ -7,6 +7,31 @@ export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancell
 export type CaseStatus = 'draft' | 'running' | 'ready' | 'failed';
 export type CitationStatus = 'verified' | 'fuzzy' | 'unverified' | 'missing_source';
 
+/**
+ * The Validated Idea Brief compiled by the founder grilling loop. Research
+ * queries are decomposed from this brief — never from the raw pitch.
+ */
+export interface IdeaBrief {
+  icp: string;
+  problem: string;
+  current_workaround: string;
+  solution: string;
+  pricing: string;
+  competitors: string[];
+  distribution: string;
+  key_claims: string[];
+  risks: string[];
+  stage: string;
+  geography: string;
+  founder_advantage: string;
+  wtp_evidence?: string;
+  retention?: string;
+  riskiest_assumption?: string;
+  unresolved: string[];
+  generated_from: 'grill' | 'case';
+  generated_at?: string;
+}
+
 export interface CaseInput {
   title: string;
   one_liner: string;
@@ -19,6 +44,7 @@ export interface CaseInput {
   founder_advantage: string;
   links: string[];
   notes: string;
+  validated_brief?: IdeaBrief | null;
 }
 
 export interface CaseRecord extends CaseInput {
@@ -243,12 +269,111 @@ export interface SourceStatus {
   note?: string;
 }
 
+// ── Grilling ─────────────────────────────────────────────────────────────────
+
+export type GrillStatus = 'active' | 'complete' | 'abandoned';
+
+export type GrillField =
+  | 'icp'
+  | 'pain'
+  | 'solution'
+  | 'stage_geo'
+  | 'founder_advantage'
+  | 'pricing'
+  | 'competitors'
+  | 'distribution'
+  | 'risks'
+  | 'claims'
+  | 'wtp_evidence'
+  | 'retention'
+  | 'riskiest_assumption';
+
+export interface GrillQuestion {
+  id: string;
+  title: string;
+  body: string;
+  recommended: string;
+  /** Skill-formatted markdown: ❓ **Q1** - **title**: body / ➡️ recommended */
+  markdown: string;
+}
+
+export interface GrillAnswerRecord {
+  answer: string;
+  accepted_recommendation: boolean;
+  resolved_value: string;
+  unresolved: boolean;
+  round: number;
+  follow_up_id?: string;
+  at: string;
+}
+
+export interface GrillRoundRecord {
+  round: number;
+  node_ids: string[];
+  questions: GrillQuestion[];
+  answers: Record<string, GrillAnswerRecord> | null;
+  created_at: string;
+  completed_at?: string | null;
+}
+
+export interface GrillSessionView {
+  id: string;
+  user_id: string;
+  case_id: string | null;
+  idea_text: string;
+  status: GrillStatus;
+  rounds: GrillRoundRecord[];
+  current_round: GrillRoundRecord | null;
+  brief: IdeaBrief | null;
+  progress: { resolved: number; total: number };
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+// ── Retrieval audit ──────────────────────────────────────────────────────────
+
+export interface RetrievalFacet {
+  id: string;
+  facet: 'pain' | 'competitor' | 'market' | 'failure' | 'claim';
+  query: string;
+  domains: string[];
+  rationale?: string;
+}
+
+export interface RetrievalAttempt {
+  attempt: number;
+  queries: string[];
+  discovered: number;
+  scraped: number;
+  survivors: number;
+  dropped: number;
+  below_floor: number;
+}
+
+export interface RetrievalAudit {
+  brief_used: 'validated_brief' | 'case_derived';
+  brief: IdeaBrief;
+  min_confidence: number;
+  facets: RetrievalFacet[];
+  attempts: RetrievalAttempt[];
+  survivors: number;
+  dropped_count: number;
+  below_floor_count: number;
+  retries: number;
+  survivors_below_target: boolean;
+  providers: string[];
+  scrape: 'firecrawl' | 'fetch' | 'mixed' | 'none';
+  limitations: string[];
+}
+
 export interface ReportPayload {
   version: 1;
   generated_at: string;
   engine: { id: string; label: string; model?: string; is_rules: boolean };
   case: CaseInput;
   intake: Intake;
+  retrieval_audit?: RetrievalAudit;
   executive_summary: string;
   verdict: Verdict;
   score: number;

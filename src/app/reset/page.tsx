@@ -8,7 +8,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
   const { token } = await searchParams;
   return (
     <AuthShell
-      eyebrow="Password reset"
+      eyebrow="PASSWORD RESET"
       title="Choose a new password."
       subtitle="The link you followed works once and expires 60 minutes after it was sent."
     >

@@ -10,10 +10,18 @@ function Spinner() {
   return <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />;
 }
 
+function ActionError({ message }: { message: string }) {
+  return (
+    <p className="auth-error billing-action-error" role="alert">
+      <TriangleAlert size={13} aria-hidden /> {message}
+    </p>
+  );
+}
+
 export function CheckoutButton({
   plan,
   label,
-  className = 'btn-primary',
+  className = 'button',
 }: {
   plan: 'pro' | 'ultra';
   label: string;
@@ -36,23 +44,24 @@ export function CheckoutButton({
   }
 
   return (
-    <div className="w-full">
-      <button type="button" onClick={go} disabled={busy} className={`btn w-full ${className}`}>
-        {busy ? <Spinner /> : <CreditCard className="h-4 w-4" aria-hidden />}
+    <div className="billing-action">
+      <button type="button" onClick={go} disabled={busy} className={className}>
+        {busy ? <Spinner /> : <CreditCard size={15} aria-hidden />}
         {busy ? 'Opening secure checkout…' : label}
-        {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
+        {!busy && <ArrowRight size={15} aria-hidden />}
       </button>
-      {error && (
-        <p role="alert" className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-oxblood">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>{error}</span>
-        </p>
-      )}
+      {error ? <ActionError message={error} /> : null}
     </div>
   );
 }
 
-export function PortalButton({ label = 'Manage subscription', className = 'btn-outline' }: { label?: string; className?: string }) {
+export function PortalButton({
+  label = 'Manage subscription',
+  className = 'button button-secondary',
+}: {
+  label?: string;
+  className?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,17 +83,12 @@ export function PortalButton({ label = 'Manage subscription', className = 'btn-o
   }
 
   return (
-    <div className="w-full">
-      <button type="button" onClick={go} disabled={busy} className={`btn w-full ${className}`}>
-        {busy ? <Spinner /> : <ExternalLink className="h-4 w-4" aria-hidden />}
+    <div className="billing-action">
+      <button type="button" onClick={go} disabled={busy} className={className}>
+        {busy ? <Spinner /> : <ExternalLink size={15} aria-hidden />}
         {busy ? 'Opening portal…' : label}
       </button>
-      {error && (
-        <p role="alert" className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-oxblood">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>{error}</span>
-        </p>
-      )}
+      {error ? <ActionError message={error} /> : null}
     </div>
   );
 }
@@ -114,8 +118,8 @@ export function DevPlanSwitcher({ current }: { current: PlanId }) {
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-2">
+    <div className="billing-dev-switcher">
+      <div className="billing-dev-options">
         {options.map((o) => {
           const active = o.id === current;
           return (
@@ -125,7 +129,7 @@ export function DevPlanSwitcher({ current }: { current: PlanId }) {
               onClick={() => pick(o.id)}
               disabled={Boolean(busyPlan) || active}
               aria-pressed={active}
-              className={`btn btn-sm ${active ? 'btn-dark' : 'btn-outline'}`}
+              className={active ? 'button' : 'button button-secondary'}
             >
               {busyPlan === o.id ? <Spinner /> : null}
               {o.label}
@@ -134,11 +138,7 @@ export function DevPlanSwitcher({ current }: { current: PlanId }) {
           );
         })}
       </div>
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-oxblood">
-          {error}
-        </p>
-      )}
+      {error ? <ActionError message={error} /> : null}
     </div>
   );
 }

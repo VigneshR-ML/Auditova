@@ -8,16 +8,18 @@ import { getPlan } from '@/lib/plans';
 import { buildSteps, isRebuttalStep, LEASE_SECONDS, MAX_STEP_ATTEMPTS } from './steps';
 import { chargeAudit, lockQuota, refundAuditQuota } from '@/lib/usage';
 import { RUN_COLUMNS, mapRunRow, iso } from '@/lib/repo';
-import {
-  buildQueryPlan,
-  extractKeywords,
-  mergeSourceStatuses,
-  runBuilderResearch,
-  runCommunityResearch,
-  runWebResearch,
-  type QueryPlan,
-} from '@/lib/research/orchestrator';
+import { buildQueryPlan, mergeSourceStatuses, type QueryPlan } from '@/lib/research/orchestrator';
 import type { ResearchDoc } from '@/lib/research/adapters';
+import {
+  createDefaultRetrievalDeps,
+  initRetrieval,
+  retrievalStatuses,
+  runBuildersStage,
+  runDiscoveryStage,
+  runEvaluationStage,
+  type RetrievalState,
+} from '@/lib/research/pipeline';
+import { MIN_CONFIDENCE } from '@/lib/research/gate';
 import {
   buildIntakeRules,
   classifyDoc,
@@ -30,7 +32,6 @@ import {
   scoreDimensionsRules,
   type RuleDoc,
 } from '@/lib/courtroom/rules';
-import { isOnTopic, relevanceFor } from '@/lib/research/relevance';
 import {
   llmIntake,
   llmJudge,
@@ -92,7 +93,9 @@ export class RunError extends Error {
 
 export interface RunState {
   intake?: Intake;
+  /** Legacy query plan kept for compatibility; retrieval uses `retrieval`. */
   queries?: QueryPlan;
+  retrieval?: RetrievalState;
   source_status?: SourceStatus[];
   exhibits?: Exhibit[];
   dimensions?: DimensionScore[];
@@ -210,11 +213,15 @@ async function saveResearchDocs(runId: string, userId: string, docs: ResearchDoc
     const content = (doc.content || '').trim();
     if (content.length < 20) continue;
     const code = `E${String(seq + 1).padStart(2, '0')}`;
+    const relevance =
+      typeof doc.relevance === 'number' && Number.isFinite(doc.relevance)
+        ? Math.max(0, Math.min(1, doc.relevance))
+        : 0.5;
     const row = await queryOne<{ id: string }>(
       `insert into evidence_documents
          (run_id, user_id, code, source, source_label, url, canonical_url, title, author, published_at, snippet, content,
           content_hash, kind, query, relevance, metadata)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,0.5,$16::jsonb)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17::jsonb)
        on conflict (run_id, canonical_url) do nothing
        returning id`,
       [
@@ -233,6 +240,7 @@ async function saveResearchDocs(runId: string, userId: string, docs: ResearchDoc
         sha256Hex(content),
         doc.kind ?? 'other',
         doc.query ?? null,
+        relevance,
         JSON.stringify(doc.metadata ?? {}),
       ],
     );
@@ -246,27 +254,22 @@ async function saveResearchDocs(runId: string, userId: string, docs: ResearchDoc
 }
 
 /**
- * Relevance of a retrieved document to the filing, 0..1. Coverage of the
- * filing's keywords is weighted with inverse document frequency across the
- * run's corpus, so words that appear everywhere ("automated", "software")
- * count little while the filing's specific domain words (e.g. "dental",
- * "reconciliation") dominate. Title matches count more than body matches.
+ * Classify, gate and trim evidence to the plan's dossier cap, then renumber
+ * E01..En. Relevance is the retrieval gate confidence (0..1): only documents
+ * that survived the ≥ 0.70 gate are kept, ranked by confidence.
  */
-/** Classify, score and trim evidence to the plan's dossier cap, then renumber E01..En. */
-async function pruneAndRecode(runId: string, c: CaseInput, maxEvidence: number): Promise<RuleDoc[]> {
+async function pruneAndRecode(runId: string, _c: CaseInput, maxEvidence: number): Promise<RuleDoc[]> {
   return withTransaction(async (client) => {
     const res = await client.query(`select ${DOC_COLUMNS} from evidence_documents where run_id = $1 order by code asc for update`, [runId]);
     const docs = (res.rows as RawDocRow[]).map(mapRuleDoc);
-    const keywords = extractKeywords(c.one_liner, c.description, c.customer, c.business_model).slice(0, 12);
     const enriched = docs.map((d) => {
       const kind = classifyDoc(d);
-      return { ...d, kind, relevance: relevanceFor(d, keywords) };
+      const relevance = typeof d.relevance === 'number' && Number.isFinite(d.relevance) ? d.relevance : 0;
+      return { ...d, kind, relevance };
     });
-    enriched.sort((a, b) => b.relevance - a.relevance || a.code.localeCompare(b.code));
-    // Drop obvious noise before trimming to the plan's dossier cap. Founder-
-    // submitted links are always kept (they are part of the filing).
-    const onTopic = enriched.filter((d) => isOnTopic(d));
-    const kept = onTopic.slice(0, Math.max(1, maxEvidence));
+    const passed = enriched.filter((d) => d.relevance >= MIN_CONFIDENCE);
+    passed.sort((a, b) => b.relevance - a.relevance || a.code.localeCompare(b.code));
+    const kept = passed.slice(0, Math.max(1, maxEvidence));
     const keepIds = new Set(kept.map((d) => d.id));
     const dropIds = enriched.filter((d) => !keepIds.has(d.id)).map((d) => d.id);
     if (dropIds.length > 0) {
@@ -292,7 +295,7 @@ export async function createAuditRun(userId: string, caseId: string): Promise<Ru
     await client.query(`select pg_advisory_xact_lock(hashtext($1))`, [`case:${caseId}`]);
     const caseRes = await client.query(
       `select id, title, one_liner, description, customer, business_model, price_point, stage, geography,
-              founder_advantage, links, notes, status, latest_run_id
+              founder_advantage, links, notes, validated_brief, status, latest_run_id
          from cases where id = $1 and user_id = $2 and archived_at is null for update`,
       [caseId, userId],
     );
@@ -327,6 +330,8 @@ export async function createAuditRun(userId: string, caseId: string): Promise<Ru
       founder_advantage: cRow.founder_advantage ?? '',
       links: Array.isArray(cRow.links) ? cRow.links : [],
       notes: cRow.notes ?? '',
+      validated_brief:
+        cRow.validated_brief && typeof cRow.validated_brief === 'object' ? cRow.validated_brief : null,
     };
 
     const versionRes = await client.query(`select coalesce(max(version), 0) + 1 as v from audit_runs where case_id = $1`, [caseId]);
@@ -397,21 +402,21 @@ async function runStep(key: string, env: StepEnv): Promise<{ done: boolean }> {
     case 'research_communities':
     case 'research_web':
     case 'research_builders': {
-      const plan = state.queries ?? buildQueryPlan(c, run.budget.queries);
-      state.queries = plan;
-      const stageCtx = {
-        caseInput: c,
-        plan,
-        usage,
+      const deps = createDefaultRetrievalDeps({
         saveDocs: (docs: ResearchDoc[]) => saveResearchDocs(run.id, run.user_id, docs, usage),
-      };
-      const result =
+        usage,
+        maxLlmCalls: run.budget.maxLlmCalls,
+        llm: llmCfg,
+      });
+      const ctx = { deps, usage, budget: run.budget };
+      const current = state.retrieval ?? initRetrieval(c, run.plan);
+      state.retrieval =
         key === 'research_communities'
-          ? await runCommunityResearch(stageCtx)
+          ? await runDiscoveryStage(current, c, run.plan, ctx)
           : key === 'research_web'
-            ? await runWebResearch(stageCtx)
-            : await runBuilderResearch(stageCtx);
-      state.source_status = mergeSourceStatuses(state.source_status ?? [], result.statuses);
+            ? await runEvaluationStage(current, ctx)
+            : await runBuildersStage(current, c, run.plan, ctx);
+      state.source_status = mergeSourceStatuses(state.source_status ?? [], retrievalStatuses(state.retrieval));
       return { done: false };
     }
 
@@ -582,6 +587,10 @@ async function runStep(key: string, env: StepEnv): Promise<{ done: boolean }> {
       limitations.push(
         'Retrieved pages are treated as claims by their authors, not as ground truth. Auditova verifies that quotes appear in the cited source; it does not verify that the source itself is correct.',
       );
+      const retrievalAudit = state.retrieval?.audit;
+      for (const note of retrievalAudit?.limitations ?? []) {
+        if (!limitations.includes(note)) limitations.push(note);
+      }
       const summary = executiveSummaryRules({
         caseInput: c,
         verdict: scoring.verdict,
@@ -601,6 +610,7 @@ async function runStep(key: string, env: StepEnv): Promise<{ done: boolean }> {
         engine: engineMeta,
         case: c,
         intake: state.intake ?? buildIntakeRules(c),
+        ...(retrievalAudit ? { retrieval_audit: retrievalAudit } : {}),
         executive_summary: summary,
         verdict: scoring.verdict,
         score: scoring.final_score,

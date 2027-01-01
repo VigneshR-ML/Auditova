@@ -17,7 +17,7 @@ export default async function VerifyPage({
 
   return (
     <AuthShell
-      eyebrow="Email verification"
+      eyebrow="EMAIL VERIFICATION"
       title={verifying ? 'Verifying your email.' : isPending ? 'Confirm your email address.' : 'Verify your email.'}
       subtitle={
         verifying

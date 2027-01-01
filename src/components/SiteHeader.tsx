@@ -1,28 +1,66 @@
+'use client';
+
 import Link from 'next/link';
+import { useState } from 'react';
+import { ArrowUpRight, Menu } from 'lucide-react';
 import { Logo } from './Logo';
 
+const LINKS = [
+  { href: '/', label: 'Product' },
+  { href: '/how-it-works', label: 'Methodology' },
+  { href: '/how-it-works#sources', label: 'Sources' },
+  { href: '/sample', label: 'Court Records' },
+  { href: '/pricing', label: 'Pricing' },
+] as const;
+
 export function SiteHeader() {
+  const [open, setOpen] = useState(false);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-rule/80 bg-parchment/90 backdrop-blur-sm no-print">
-      <div className="container-page flex h-16 items-center justify-between gap-4">
-        <Logo />
-        <nav className="hidden items-center gap-7 text-sm font-medium text-ink-soft md:flex" aria-label="Primary">
-          <Link href="/how-it-works" className="transition-colors hover:text-oxblood">
-            How it works
-          </Link>
-          <Link href="/sample" className="transition-colors hover:text-oxblood">
-            Sample docket
-          </Link>
-          <Link href="/pricing" className="transition-colors hover:text-oxblood">
-            Pricing
-          </Link>
-        </nav>
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/login" className="btn btn-ghost btn-sm">
+    <header
+      className="public-header"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          setOpen(false);
+          event.currentTarget.querySelector<HTMLButtonElement>('.mobile-menu')?.focus();
+        }
+      }}
+    >
+      <div className="pc-shell">
+        <Link href="/" className="public-logo" aria-label="Auditova home" onClick={() => setOpen(false)}>
+          <Logo />
+        </Link>
+        <button
+          type="button"
+          className="mobile-menu"
+          onClick={() => setOpen((v) => !v)}
+          aria-controls="public-navigation"
+          aria-expanded={open}
+          aria-label={open ? 'Close public navigation' : 'Open public navigation'}
+        >
+          <Menu size={20} aria-hidden />
+        </button>
+        <nav
+          id="public-navigation"
+          className={open ? 'public-nav public-nav-open' : 'public-nav'}
+          aria-label="Public navigation"
+          onClick={() => setOpen(false)}
+        >
+          {LINKS.map((link) => (
+            <Link key={link.href} href={link.href}>
+              {link.label}
+            </Link>
+          ))}
+          <Link className="mobile-sign-in" href="/login">
             Sign in
           </Link>
-          <Link href="/signup" className="btn btn-primary btn-sm">
-            File an idea
+        </nav>
+        <div className="public-actions">
+          <Link href="/login" className="button button-quiet">
+            Sign in
+          </Link>
+          <Link href="/signup" className="button">
+            Open a case <ArrowUpRight size={15} aria-hidden />
           </Link>
         </div>
       </div>

@@ -16,22 +16,19 @@ export default async function SignupPage() {
 
   return (
     <AuthShell
-      eyebrow="Open a docket"
-      title="Put your first idea on the stand."
-      subtitle="Free includes 3 hearings a month on up to 2 active cases. No card required."
+      eyebrow="CREATE ACCOUNT"
+      title="Open your research docket."
+      subtitle="Start with one case. You can see the source plan and usage impact before investigation begins."
       footer={
         <>
-          Already have an account?{' '}
-          <Link href="/login" className="font-semibold text-oxblood hover:underline">
-            Sign in
-          </Link>
+          Already have an account? <Link href="/login">Sign in</Link>
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="auth-stack">
         {google && (
           <>
-            <a href="/api/auth/google" className="btn btn-outline w-full">
+            <a href="/api/auth/google" className="button button-secondary">
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
                 <path
                   fill="#4285F4"
@@ -52,27 +49,26 @@ export default async function SignupPage() {
               </svg>
               Sign up with Google
             </a>
-            <div className="rule-ornament docket-sm">
+            <div className="auth-divider">
               <span>or with email</span>
             </div>
           </>
         )}
         <SignupForm />
+        <ul className="auth-benefits">
+          {[
+            { icon: FileSearch, text: 'Live evidence from HN, GitHub, Wikipedia, arXiv and Product Hunt — plus web search when configured.' },
+            { icon: Gavel, text: 'Prosecution and defense argue both sides in a structured adversarial hearing.' },
+            { icon: ShieldCheck, text: 'A relevance gate drops weak sources; a citation guard verifies every quote and caps unsupported dimensions at 30/100.' },
+            { icon: Code, text: 'Every verdict arrives cited, with a verifiable Evidence Envelope export on paid plans.' },
+          ].map((item) => (
+            <li key={item.text}>
+              <item.icon size={15} aria-hidden />
+              <span>{item.text}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-
-      <ul className="mt-7 space-y-2.5 border-t border-rule pt-5">
-        {[
-          { icon: FileSearch, text: 'Live evidence from HN, GitHub, Wikipedia, arXiv and Product Hunt — plus web search when configured.' },
-          { icon: Gavel, text: 'Prosecution and defense argue both sides in a structured adversarial hearing.' },
-          { icon: ShieldCheck, text: 'A citation-faithfulness guard verifies every quote and caps unsupported dimensions at 30/100.' },
-          { icon: Code, text: 'Every verdict arrives cited, with a verifiable Evidence Envelope export on paid plans.' },
-        ].map((item) => (
-          <li key={item.text} className="flex items-start gap-2.5 text-xs leading-relaxed text-ink-muted">
-            <item.icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brass-dark" aria-hidden />
-            {item.text}
-          </li>
-        ))}
-      </ul>
     </AuthShell>
   );
 }

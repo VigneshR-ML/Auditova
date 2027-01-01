@@ -2,8 +2,18 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { FilePlus2, Gavel, LayoutList, LogOut, Receipt, Settings } from 'lucide-react';
+import { useEffect } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { apiFetch } from '@/lib/client';
 
@@ -16,11 +26,37 @@ export interface ShellQuota {
 }
 
 const NAV = [
-  { href: '/app', label: 'Docket', icon: LayoutList, exact: true },
-  { href: '/app/new', label: 'New case', icon: FilePlus2, exact: false },
-  { href: '/app/billing', label: 'Billing', icon: Receipt, exact: false },
-  { href: '/app/settings', label: 'Settings', icon: Settings, exact: false },
+  { href: '/app', label: 'Docket', icon: LayoutDashboard, exact: true },
+  { href: '/app/new', label: 'New case', icon: Plus, exact: false },
+  { href: '/app/billing', label: 'Billing', icon: CreditCard, exact: false },
+  { href: '/app/settings', label: 'Account', icon: UserRound, exact: false },
 ] as const;
+
+const CRUMBS: Array<[RegExp, string]> = [
+  [/^\/app\/new$/, 'NEW CASE'],
+  [/^\/app\/cases\/[^/]+\/edit$/, 'CASE FILE / EDIT'],
+  [/^\/app\/cases\/[^/]+$/, 'CASE FILE'],
+  [/^\/app\/runs\/[^/]+$/, 'HEARING REPORT'],
+  [/^\/app\/billing$/, 'BILLING'],
+  [/^\/app\/settings$/, 'ACCOUNT'],
+  [/^\/app\/?$/, 'DOCKET'],
+];
+
+function crumbFor(pathname: string): string {
+  for (const [pattern, label] of CRUMBS) {
+    if (pattern.test(pathname)) return label;
+  }
+  return 'DOCKET';
+}
+
+function initialsFor(name: string, email: string): string {
+  const source = (name || email || 'A').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? '';
+  const second = parts.length >= 2 ? (parts[1]?.[0] ?? '') : '';
+  if (first && second) return `${first}${second}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
 
 export function AppShell({
   user,
@@ -33,11 +69,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [loggingOut, setLoggingOut] = useState(false);
 
   async function logout() {
-    if (loggingOut) return;
-    setLoggingOut(true);
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch {
@@ -47,108 +80,125 @@ export function AppShell({
     router.refresh();
   }
 
-  const planTone =
-    quota.plan === 'ultra'
-      ? 'border-brass/50 bg-brass/[0.12] text-brass-dark'
-      : quota.plan === 'pro'
-        ? 'border-forest/30 bg-forest/[0.08] text-forest'
-        : 'border-rule bg-parchment text-ink-muted';
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      const shell = document.querySelector('.app-shell');
+      shell?.classList.remove('nav-open');
+      document.querySelectorAll<HTMLDetailsElement>('.workspace-account[open]').forEach((el) => {
+        el.open = false;
+      });
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const closeMenus = () => {
+    document.querySelector('.app-shell')?.classList.remove('nav-open');
+    document.querySelectorAll<HTMLDetailsElement>('.workspace-account[open]').forEach((el) => {
+      el.open = false;
+    });
+  };
+
+  const toggleSidebar = () => {
+    document.querySelector('.app-shell')?.classList.toggle('nav-open');
+  };
+
+  const identity = user.name || user.email;
+  const initials = initialsFor(user.name, user.email);
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-rule bg-parchment-light/95 backdrop-blur-sm no-print">
-        <div className="container-page flex h-16 items-center gap-4">
-          <Logo href="/app" compact />
-
-          <nav aria-label="App sections" className="hidden items-center gap-1 md:flex">
-            {NAV.map((item) => {
-              const isActive = item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + '/');
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex items-center gap-2 rounded-[3px] px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive ? 'bg-ink/[0.06] text-oxblood' : 'text-ink-soft hover:bg-ink/[0.04] hover:text-ink'
-                  }`}
-                >
-                  <item.icon className="h-4 w-4" aria-hidden />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-3">
-            <div className="hidden items-center gap-2.5 sm:flex">
-              <span className={`pill border uppercase tracking-[0.1em] ${planTone}`}>{quota.planName}</span>
-              <span className="text-xs text-ink-muted">
-                <span className="mono font-semibold text-ink">{quota.auditsRemaining}</span> of {quota.auditsLimit} audits left
+    <div className="app-shell">
+      <div className="sidebar-overlay" onClick={closeMenus} aria-hidden />
+      <aside className="app-sidebar">
+        <div className="sidebar-top">
+          <Link href="/app" className="app-logo" aria-label="Auditova docket" onClick={closeMenus}>
+            <Logo />
+          </Link>
+          <button type="button" className="sidebar-close" onClick={closeMenus} aria-label="Close workspace navigation">
+            <X size={18} />
+          </button>
+        </div>
+        <nav className="workspace-navigation" id="workspace-navigation" aria-label="Application navigation">
+          {NAV.map((item) => {
+            const isActive = item.exact
+              ? pathname === item.href
+              : pathname === item.href || pathname.startsWith(item.href + '/');
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={isActive ? 'active' : undefined}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={closeMenus}
+              >
+                <item.icon size={17} aria-hidden />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="sidebar-bottom">
+          <details className="workspace-account">
+            <summary className="account-chip" aria-label={`Account menu for ${identity}`}>
+              <span className="avatar" aria-hidden>
+                {initials}
               </span>
+              <div>
+                <strong>{identity}</strong>
+                <small>
+                  {quota.planName.toUpperCase()} · {quota.auditsRemaining} OF {quota.auditsLimit} AUDITS LEFT
+                </small>
+              </div>
+              <ChevronDown size={16} aria-hidden />
+            </summary>
+            <div className="workspace-account-panel">
+              <span className="sidebar-label">YOUR WORKSPACE</span>
+              <Link href="/app/billing" onClick={closeMenus}>
+                <CreditCard size={16} aria-hidden /> Billing &amp; usage
+              </Link>
+              <Link href="/app/settings" onClick={closeMenus}>
+                <UserRound size={16} aria-hidden /> Account &amp; security
+              </Link>
+              <Link href="/sample" onClick={closeMenus}>
+                <LayoutDashboard size={16} aria-hidden /> Sample docket
+              </Link>
+              <div className="sidebar-bottom-actions">
+                <button type="button" onClick={logout}>
+                  <LogOut size={15} aria-hidden /> Sign out
+                </button>
+              </div>
             </div>
-            <span className="hidden h-6 w-px bg-rule sm:block" aria-hidden />
-            <span className="hidden max-w-[140px] truncate text-sm font-medium text-ink lg:block" title={user.email}>
-              {user.name || user.email}
-            </span>
+          </details>
+        </div>
+      </aside>
+      <main className="app-main">
+        <header className="app-topbar">
+          <div className="app-crumb">
             <button
               type="button"
-              onClick={logout}
-              disabled={loggingOut}
-              className="btn btn-ghost btn-sm"
-              aria-label="Sign out"
-              title="Sign out"
+              className="app-menu-button"
+              onClick={toggleSidebar}
+              aria-label="Open workspace navigation"
+              aria-controls="workspace-navigation"
             >
-              <LogOut className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">{loggingOut ? 'Signing out…' : 'Sign out'}</span>
+              <Menu size={19} aria-hidden />
             </button>
+            <span>AUDITOVA</span>
+            <ChevronRight size={13} aria-hidden />
+            <strong>{crumbFor(pathname)}</strong>
           </div>
-        </div>
-
-        {/* Mobile navigation row */}
-        <nav aria-label="App sections (mobile)" className="border-t border-rule/70 md:hidden">
-          <div className="container-page flex items-center gap-1 overflow-x-auto py-1.5">
-            {NAV.map((item) => {
-              const isActive = item.href === '/app' ? pathname === '/app' : pathname === item.href || pathname.startsWith(item.href + '/');
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-[3px] px-2.5 py-1.5 text-[13px] font-medium ${
-                    isActive ? 'bg-ink/[0.06] text-oxblood' : 'text-ink-soft'
-                  }`}
-                >
-                  <item.icon className="h-3.5 w-3.5" aria-hidden />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <span className="ml-auto shrink-0 pl-2 text-[11px] text-ink-muted">
-              <span className="mono font-semibold text-ink">{quota.auditsRemaining}</span>/{quota.auditsLimit} audits
-            </span>
+          <div className="topbar-actions">
+            <Link href="/app/billing" className="usage-mini">
+              <span>AUDITS LEFT</span>
+              <b>
+                {quota.auditsRemaining} / {quota.auditsLimit} · {quota.planName}
+              </b>
+            </Link>
           </div>
-        </nav>
-      </header>
-
-      <main id="main" className="flex-1">
+        </header>
         {children}
       </main>
-
-      <footer className="mt-16 border-t border-rule bg-parchment-light no-print">
-        <div className="container-page flex flex-col gap-2 py-5 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <span className="inline-flex items-center gap-2">
-            <Gavel className="h-3.5 w-3.5 text-brass-dark" aria-hidden />
-            Auditova · Every verdict cited. Every citation verified.
-          </span>
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <Link href="/sample" className="hover:text-oxblood">Sample docket</Link>
-            <Link href="/how-it-works" className="hover:text-oxblood">How it works</Link>
-            <Link href="/pricing" className="hover:text-oxblood">Pricing</Link>
-            <Link href="/privacy" className="hover:text-oxblood">Privacy</Link>
-            <Link href="/terms" className="hover:text-oxblood">Terms</Link>
-          </span>
-        </div>
-      </footer>
     </div>
   );
 }

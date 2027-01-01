@@ -28,23 +28,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <AuthShell
-      eyebrow="Welcome back"
-      title="Sign in to your docket."
-      subtitle="Pick up where the court left off — cases, hearings and sealed verdicts."
+      eyebrow="WELCOME BACK"
+      title="Return to your docket."
+      subtitle="Sign in to access private cases, hearings and sealed verdicts."
       footer={
         <>
-          New to Auditova?{' '}
-          <Link href="/signup" className="font-semibold text-oxblood hover:underline">
-            File your first idea
-          </Link>
+          New to Auditova? <Link href="/signup">Create an account</Link>
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="auth-stack">
         {oauthError && <FormError message={oauthError} />}
         {google && (
           <>
-            <a href="/api/auth/google" className="btn btn-outline w-full">
+            <a href="/api/auth/google" className="button button-secondary">
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
                 <path
                   fill="#4285F4"
@@ -65,7 +62,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               </svg>
               Continue with Google
             </a>
-            <div className="rule-ornament docket-sm">
+            <div className="auth-divider">
               <span>or with email</span>
             </div>
           </>

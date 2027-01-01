@@ -1,14 +1,71 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { apiFetch, errorMessage } from '@/lib/client';
 import { FormError, FormSuccess } from './AuthShell';
 
 function Spinner() {
   return <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />;
+}
+
+function PasswordInput({
+  id,
+  label,
+  value,
+  onChange,
+  autoComplete,
+  placeholder,
+  minLength,
+  hint,
+  disabled,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  autoComplete: string;
+  placeholder?: string;
+  minLength?: number;
+  hint?: ReactNode;
+  disabled?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <div className="auth-password-field">
+        <input
+          id={id}
+          required
+          type={visible ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder ?? '••••••••••••'}
+          autoComplete={autoComplete}
+          minLength={minLength}
+          disabled={disabled}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+        />
+        <button
+          type="button"
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-pressed={visible}
+          onClick={() => setVisible((v) => !v)}
+          tabIndex={-1}
+        >
+          {visible ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+        </button>
+      </div>
+      {hint ? (
+        <small id={`${id}-hint`} className="auth-field-hint">
+          {hint}
+        </small>
+      ) : null}
+    </>
+  );
 }
 
 // ── Login ────────────────────────────────────────────────────────────────────
@@ -19,6 +76,7 @@ export function LoginForm({ demo }: { demo?: { email: string; password: string }
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordId = useId();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,47 +101,43 @@ export function LoginForm({ demo }: { demo?: { email: string; password: string }
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} aria-busy={busy} noValidate>
       <FormError message={error} />
-      <div>
-        <label htmlFor="login-email" className="label">Email</label>
-        <input
-          id="login-email"
-          type="email"
-          className="input"
-          autoComplete="email"
-          placeholder="you@company.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-      <div>
-        <div className="flex items-baseline justify-between">
-          <label htmlFor="login-password" className="label">Password</label>
-          <Link href="/forgot" className="text-xs font-medium text-oxblood hover:underline">Forgot password?</Link>
-        </div>
-        <input
-          id="login-password"
-          type="password"
-          className="input"
-          autoComplete="current-password"
-          placeholder="Your password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-      </div>
-      <button type="submit" className="btn btn-primary w-full" disabled={busy}>
+      <label htmlFor="login-email">Email</label>
+      <input
+        id="login-email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@company.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        disabled={busy}
+      />
+      <PasswordInput
+        id={passwordId}
+        label="Password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="current-password"
+        placeholder="Your password"
+        disabled={busy}
+      />
+      <Link href="/forgot" className="form-link">
+        Forgot your password?
+      </Link>
+      <button type="submit" className="button" disabled={busy}>
         {busy ? <Spinner /> : null}
-        {busy ? 'Signing in…' : 'Sign in'}
+        {busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15} aria-hidden />
       </button>
       {demo && (
-        <div className="rounded-[3px] border border-rule bg-parchment/70 p-3 text-xs leading-relaxed text-ink-muted">
-          <span className="font-semibold text-ink">Local demo account.</span> {demo.email} · {demo.password}
+        <p className="auth-notice demo-credentials">
+          <span>
+            <strong>Local demo account.</strong> {demo.email} · {demo.password}
+          </span>
           <button
             type="button"
-            className="ml-2 font-semibold text-oxblood underline underline-offset-2"
+            className="form-link"
             onClick={() => {
               setEmail(demo.email);
               setPassword(demo.password);
@@ -92,7 +146,7 @@ export function LoginForm({ demo }: { demo?: { email: string; password: string }
           >
             Fill credentials
           </button>
-        </div>
+        </p>
       )}
     </form>
   );
@@ -106,8 +160,11 @@ export function SignupForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordId = useId();
+  const confirmId = useId();
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,6 +174,7 @@ export function SignupForm() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address.');
     if (password.length < 8) return setError('Password must be at least 8 characters.');
     if (password !== confirm) return setError('The two passwords do not match.');
+    if (!accepted) return setError('Please agree to the Terms and acknowledge the Privacy Policy.');
     setBusy(true);
     try {
       const res = await apiFetch<{ requires_verification: boolean }>('/api/auth/signup', {
@@ -132,70 +190,69 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} aria-busy={busy} noValidate>
       <FormError message={error} />
-      <div>
-        <label htmlFor="signup-name" className="label">Your name</label>
+      <label htmlFor="signup-name">Your name</label>
+      <input
+        id="signup-name"
+        type="text"
+        autoComplete="name"
+        placeholder="Ada Founder"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        disabled={busy}
+      />
+      <label htmlFor="signup-email">Work email</label>
+      <input
+        id="signup-email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@company.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        disabled={busy}
+      />
+      <PasswordInput
+        id={passwordId}
+        label="Password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        placeholder="At least 8 characters"
+        minLength={8}
+        hint="Use at least 8 characters."
+        disabled={busy}
+      />
+      <PasswordInput
+        id={confirmId}
+        label="Confirm password"
+        value={confirm}
+        onChange={setConfirm}
+        autoComplete="new-password"
+        placeholder="Repeat it"
+        disabled={busy}
+      />
+      <label className="auth-legal-consent">
         <input
-          id="signup-name"
-          type="text"
-          className="input"
-          autoComplete="name"
-          placeholder="Ada Founder"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          type="checkbox"
+          checked={accepted}
+          onChange={(e) => setAccepted(e.target.checked)}
           required
+          disabled={busy}
         />
-      </div>
-      <div>
-        <label htmlFor="signup-email" className="label">Work email</label>
-        <input
-          id="signup-email"
-          type="email"
-          className="input"
-          autoComplete="email"
-          placeholder="you@company.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="signup-password" className="label">Password</label>
-          <input
-            id="signup-password"
-            type="password"
-            className="input"
-            autoComplete="new-password"
-            placeholder="At least 8 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={8}
-          />
-        </div>
-        <div>
-          <label htmlFor="signup-confirm" className="label">Confirm password</label>
-          <input
-            id="signup-confirm"
-            type="password"
-            className="input"
-            autoComplete="new-password"
-            placeholder="Repeat it"
-            value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
-            required
-          />
-        </div>
-      </div>
-      <button type="submit" className="btn btn-primary w-full" disabled={busy}>
+        <span>
+          I agree to the <Link href="/terms" target="_blank" rel="noreferrer">Terms</Link> and acknowledge the{' '}
+          <Link href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</Link> (open in new tabs).
+        </span>
+      </label>
+      <button type="submit" className="button" disabled={busy}>
         {busy ? <Spinner /> : null}
-        {busy ? 'Opening your docket…' : 'Open my docket'}
+        {busy ? 'Opening your docket…' : 'Create account'} <ArrowRight size={15} aria-hidden />
       </button>
-      <p className="text-xs leading-relaxed text-ink-muted">
-        Free includes 3 hearings a month on up to 2 active cases. No card required. By continuing you agree to our{' '}
-        <Link href="/terms" className="link">Terms</Link> and <Link href="/privacy" className="link">Privacy Policy</Link>.
+      <p className="auth-field-hint">
+        Free includes 3 hearings a month on up to 2 active cases. No card required.
       </p>
     </form>
   );
@@ -227,36 +284,36 @@ export function ForgotForm() {
 
   if (sent) {
     return (
-      <div className="space-y-4">
+      <div className="auth-stack">
         <FormSuccess message={sent} />
-        <p className="text-sm leading-relaxed text-ink-muted">
+        <p className="auth-field-hint">
           The link expires in 60 minutes and can be used once. In local development without a mail provider, the
           message is written to the <span className="mono text-xs">email_outbox</span> table instead of sent.
         </p>
-        <Link href="/login" className="btn btn-outline w-full">Back to sign in</Link>
+        <Link href="/login" className="button button-secondary">
+          Back to sign in
+        </Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} aria-busy={busy} noValidate>
       <FormError message={error} />
-      <div>
-        <label htmlFor="forgot-email" className="label">Email</label>
-        <input
-          id="forgot-email"
-          type="email"
-          className="input"
-          autoComplete="email"
-          placeholder="you@company.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-      <button type="submit" className="btn btn-primary w-full" disabled={busy}>
+      <label htmlFor="forgot-email">Email</label>
+      <input
+        id="forgot-email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@company.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        required
+        disabled={busy}
+      />
+      <button type="submit" className="button" disabled={busy}>
         {busy ? <Spinner /> : null}
-        {busy ? 'Sending…' : 'Send reset link'}
+        {busy ? 'Sending…' : 'Send reset link'} <ArrowRight size={15} aria-hidden />
       </button>
     </form>
   );
@@ -270,12 +327,16 @@ export function ResetForm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordId = useId();
+  const confirmId = useId();
 
   if (!token) {
     return (
-      <div className="space-y-4">
+      <div className="auth-stack">
         <FormError message="This reset link is missing its token." />
-        <Link href="/forgot" className="btn btn-primary w-full">Request a new link</Link>
+        <Link href="/forgot" className="button">
+          Request a new link
+        </Link>
       </div>
     );
   }
@@ -299,49 +360,42 @@ export function ResetForm({ token }: { token: string }) {
 
   if (done) {
     return (
-      <div className="space-y-4">
+      <div className="auth-stack">
         <FormSuccess message={done} />
-        <p className="text-sm leading-relaxed text-ink-muted">
-          For safety, every existing session was signed out.
-        </p>
-        <Link href="/login" className="btn btn-primary w-full">Sign in</Link>
+        <p className="auth-field-hint">For safety, every existing session was signed out.</p>
+        <Link href="/login" className="button">
+          Sign in
+        </Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} aria-busy={busy} noValidate>
       <FormError message={error} />
-      <div>
-        <label htmlFor="reset-password" className="label">New password</label>
-        <input
-          id="reset-password"
-          type="password"
-          className="input"
-          autoComplete="new-password"
-          placeholder="At least 8 characters"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          minLength={8}
-        />
-      </div>
-      <div>
-        <label htmlFor="reset-confirm" className="label">Confirm new password</label>
-        <input
-          id="reset-confirm"
-          type="password"
-          className="input"
-          autoComplete="new-password"
-          placeholder="Repeat it"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          required
-        />
-      </div>
-      <button type="submit" className="btn btn-primary w-full" disabled={busy}>
+      <PasswordInput
+        id={passwordId}
+        label="New password"
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        placeholder="At least 8 characters"
+        minLength={8}
+        hint="Use at least 8 characters."
+        disabled={busy}
+      />
+      <PasswordInput
+        id={confirmId}
+        label="Confirm new password"
+        value={confirm}
+        onChange={setConfirm}
+        autoComplete="new-password"
+        placeholder="Repeat it"
+        disabled={busy}
+      />
+      <button type="submit" className="button" disabled={busy}>
         {busy ? <Spinner /> : null}
-        {busy ? 'Updating…' : 'Set new password'}
+        {busy ? 'Updating…' : 'Set new password'} <ArrowRight size={15} aria-hidden />
       </button>
     </form>
   );
@@ -412,48 +466,54 @@ export function VerifyClient({
   if (token) {
     if (state === 'working') {
       return (
-        <div className="flex items-center gap-3 py-2 text-sm text-ink-soft">
+        <p className="auth-notice inline-flex items-center gap-2" role="status">
           <Spinner /> Checking your verification link…
-        </div>
+        </p>
       );
     }
     if (state === 'done') {
       return (
-        <div className="space-y-4">
+        <div className="auth-stack">
           <FormSuccess message="Email verified. Your docket is open." />
-          <Link href="/app" className="btn btn-primary w-full">Go to your docket</Link>
+          <Link href="/app" className="button">
+            Go to your docket <ArrowRight size={15} aria-hidden />
+          </Link>
         </div>
       );
     }
     return (
-      <div className="space-y-4">
+      <div className="auth-stack">
         <FormError message={error ?? 'This verification link is invalid or has expired.'} />
-        <Link href="/verify?pending=1" className="btn btn-outline w-full">Send a new verification email</Link>
-        <Link href="/login" className="btn btn-ghost w-full">Back to sign in</Link>
+        <Link href="/verify?pending=1" className="button button-secondary">
+          Send a new verification email
+        </Link>
+        <Link href="/login" className="button button-quiet">
+          Back to sign in
+        </Link>
       </div>
     );
   }
 
   if (pending) {
     return (
-      <div className="space-y-4">
+      <div className="auth-stack">
         <FormError message={error} />
         <FormSuccess message={notice} />
-        <p className="text-sm leading-relaxed text-ink-soft">
+        <p className="auth-field-hint">
           {email ? (
             <>
-              We need to confirm <strong className="text-ink">{email}</strong> before you can open a hearing.
+              We need to confirm <strong>{email}</strong> before you can open a hearing.
             </>
           ) : (
             'Confirm your email address before you can open a hearing.'
           )}{' '}
           Click the link in the email we sent, then come back here.
         </p>
-        <button type="button" className="btn btn-primary w-full" onClick={resend} disabled={busy}>
+        <button type="button" className="button" onClick={resend} disabled={busy}>
           {busy ? <Spinner /> : null}
           {busy ? 'Sending…' : 'Resend verification email'}
         </button>
-        <button type="button" className="btn btn-ghost w-full" onClick={logout}>
+        <button type="button" className="button button-quiet" onClick={logout}>
           Sign out
         </button>
       </div>
@@ -461,13 +521,17 @@ export function VerifyClient({
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm leading-relaxed text-ink-soft">
+    <div className="auth-stack">
+      <p className="auth-field-hint">
         Open the verification link from your email on this device. If you are already signed in, you can request a
         fresh email from the pending verification screen.
       </p>
-      <Link href="/login" className="btn btn-primary w-full">Sign in</Link>
-      <Link href="/verify?pending=1" className="btn btn-outline w-full">Resend verification email</Link>
+      <Link href="/login" className="button">
+        Sign in
+      </Link>
+      <Link href="/verify?pending=1" className="button button-secondary">
+        Resend verification email
+      </Link>
     </div>
   );
 }

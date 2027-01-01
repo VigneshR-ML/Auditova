@@ -1,4 +1,8 @@
+'use client';
+
 import Link from 'next/link';
+import { useState } from 'react';
+import { ArrowLeft, FileText, Table2, Target } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 
 export function AuthShell({
@@ -14,25 +18,68 @@ export function AuthShell({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const [cloudsPaused, setCloudsPaused] = useState(false);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="container-page flex h-16 items-center justify-between">
-        <Logo />
-        <Link href="/" className="text-sm text-ink-muted transition-colors hover:text-oxblood">
-          ← Back to home
+    <div className="auth-page">
+      <section className="auth-principle">
+        <span className={cloudsPaused ? 'auth-clouds is-paused' : 'auth-clouds'} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <Link href="/" className="auth-brand" aria-label="Auditova home">
+          <Logo />
         </Link>
-      </header>
-      <main id="main" className="flex flex-1 items-start justify-center px-5 py-8 sm:items-center sm:py-12">
-        <div className="w-full max-w-md">
-          <div className="card p-6 sm:p-8">
-            <p className="docket text-brass-dark">{eyebrow}</p>
-            <h1 className="mt-2 text-[1.9rem] leading-tight">{title}</h1>
-            {subtitle && <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">{subtitle}</p>}
-            <div className="mt-6">{children}</div>
+        <div className="auth-story">
+          <span className="auth-kicker">A LITTLE LESS GUESSWORK</span>
+          <h2>
+            Bring a question.
+            <br />
+            <em>Build a case.</em>
+          </h2>
+          <p>A place for your evidence, opposing arguments, and the unknowns still worth testing.</p>
+          <div className="auth-case-file" aria-label="How your case is organised">
+            <span className="auth-file-tab">YOUR RESEARCH DOCKET</span>
+            <div>
+              <span>01</span>
+              <strong>Grill the idea until every assumption is explicit</strong>
+              <FileText size={20} aria-hidden="true" />
+            </div>
+            <div>
+              <span>02</span>
+              <strong>Examine both sides of the public evidence</strong>
+              <Table2 size={20} aria-hidden="true" />
+            </div>
+            <div>
+              <span>03</span>
+              <strong>Decide what to test before you spend</strong>
+              <Target size={20} aria-hidden="true" />
+            </div>
           </div>
-          {footer && <div className="mt-5 text-center text-sm text-ink-muted">{footer}</div>}
         </div>
-      </main>
+        <small>KEEP THE CURIOSITY. CHECK THE EVIDENCE.</small>
+        <button
+          type="button"
+          className="auth-motion-toggle"
+          aria-pressed={cloudsPaused}
+          onClick={() => setCloudsPaused((paused) => !paused)}
+        >
+          {cloudsPaused ? 'Resume clouds' : 'Pause clouds'}
+        </button>
+      </section>
+      <section className="auth-form-panel">
+        <Link href="/" className="back-link">
+          <ArrowLeft size={15} aria-hidden /> Back to Auditova
+        </Link>
+        <div className="auth-form">
+          <span className="figure-label">{eyebrow}</span>
+          <h1>{title}</h1>
+          {subtitle ? <p>{subtitle}</p> : null}
+          {children}
+          {footer ? <p className="auth-switch">{footer}</p> : null}
+        </div>
+      </section>
     </div>
   );
 }
@@ -40,23 +87,17 @@ export function AuthShell({
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <div
-      role="alert"
-      className="rounded-[3px] border border-oxblood/30 bg-oxblood/[0.06] px-3.5 py-2.5 text-sm leading-relaxed text-oxblood"
-    >
+    <p role="alert" className="auth-error">
       {message}
-    </div>
+    </p>
   );
 }
 
 export function FormSuccess({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <div
-      role="status"
-      className="rounded-[3px] border border-forest/30 bg-forest/[0.07] px-3.5 py-2.5 text-sm leading-relaxed text-forest"
-    >
+    <p role="status" className="auth-notice">
       {message}
-    </div>
+    </p>
   );
 }

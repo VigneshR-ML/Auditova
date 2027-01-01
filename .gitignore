@@ -28,3 +28,7 @@ test-results/
 .vercel
 *.tsbuildinfo
 _refs/
+
+# generated STT runtime assets (scripts/copy-stt-assets.mjs)
+public/ort/
+public/stt/transformers.web.min.js

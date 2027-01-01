@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, KeyRound, LoaderCircle, MailCheck, ShieldAlert, Trash2, TriangleAlert } from 'lucide-react';
+import { Download, KeyRound, LoaderCircle, MailCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { apiFetch, errorMessage } from '@/lib/client';
 import { FormError, FormSuccess } from '@/components/auth/AuthShell';
 
@@ -44,34 +44,28 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form onSubmit={onSubmit} className="settings-form" noValidate>
       <FormError message={error} />
       <FormSuccess message={done} />
       {hasPassword && (
-        <div>
-          <label htmlFor="pw-current" className="label">
-            Current password
-          </label>
+        <label htmlFor="pw-current">
+          Current password
           <input
             id="pw-current"
             type="password"
-            className="input"
             autoComplete="current-password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
             required
           />
-        </div>
+        </label>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="pw-new" className="label">
-            {hasPassword ? 'New password' : 'Set a password'}
-          </label>
+      <div className="settings-section-content">
+        <label htmlFor="pw-new">
+          {hasPassword ? 'New password' : 'Set a password'}
           <input
             id="pw-new"
             type="password"
-            className="input"
             autoComplete="new-password"
             placeholder="At least 8 characters"
             value={next}
@@ -79,32 +73,31 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
             minLength={8}
             required
           />
-        </div>
-        <div>
-          <label htmlFor="pw-confirm" className="label">
-            Confirm new password
-          </label>
+        </label>
+        <label htmlFor="pw-confirm">
+          Confirm new password
           <input
             id="pw-confirm"
             type="password"
-            className="input"
             autoComplete="new-password"
             placeholder="Repeat it"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
           />
-        </div>
+        </label>
       </div>
-      <button type="submit" className="btn btn-dark" disabled={busy}>
-        {busy ? <Spinner /> : <KeyRound className="h-4 w-4" aria-hidden />}
-        {busy ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
-      </button>
-      <p className="hint">
-        {hasPassword
-          ? 'Changing your password signs out every other session. This device stays signed in.'
-          : 'You signed up with Google. Setting a password lets you sign in with email as well.'}
-      </p>
+      <div className="settings-form-foot">
+        <button type="submit" className="button" disabled={busy}>
+          {busy ? <Spinner /> : <KeyRound size={15} aria-hidden />}
+          {busy ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
+        </button>
+        <p className="settings-hint">
+          {hasPassword
+            ? 'Changing your password signs out every other session. This device stays signed in.'
+            : 'You signed up with Google. Setting a password lets you sign in with email as well.'}
+        </p>
+      </div>
     </form>
   );
 }
@@ -137,24 +130,27 @@ export function ResendVerification({ email }: { email: string }) {
   }
 
   return (
-    <div className="rounded-[4px] border border-brass/40 bg-brass/[0.07] p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
-          <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-brass-dark" aria-hidden />
-          <div>
-            <p className="text-sm font-semibold text-ink">Verify your email address</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-              This deployment asks for a verified email before opening hearings. We sent a link to {email}.
-            </p>
-          </div>
-        </div>
-        <button type="button" onClick={send} disabled={busy} className="btn btn-dark btn-sm shrink-0">
-          {busy ? <Spinner /> : <MailCheck className="h-3.5 w-3.5" aria-hidden />}
+    <div className="auth-notice settings-verify" role="status">
+      <span>
+        <strong>Verify your email address.</strong> This deployment asks for a verified email before opening hearings.
+        We sent a link to {email}.
+      </span>
+      <span className="settings-verify-state">
+        <button type="button" onClick={send} disabled={busy} className="button">
+          {busy ? <Spinner /> : <MailCheck size={15} aria-hidden />}
           {busy ? 'Sending…' : 'Resend email'}
         </button>
-      </div>
-      {error && <p role="alert" className="mt-2 text-xs text-oxblood">{error}</p>}
-      {done && <p role="status" className="mt-2 text-xs text-forest">{done}</p>}
+        {error ? (
+          <em role="alert">
+            <TriangleAlert size={13} aria-hidden /> {error}
+          </em>
+        ) : null}
+        {done ? (
+          <em role="status">
+            <MailCheck size={13} aria-hidden /> {done}
+          </em>
+        ) : null}
+      </span>
     </div>
   );
 }
@@ -199,16 +195,16 @@ export function AccountExportButton() {
   }
 
   return (
-    <div>
-      <button type="button" onClick={download} disabled={busy} className="btn btn-outline">
-        {busy ? <Spinner /> : <Download className="h-4 w-4" aria-hidden />}
+    <div className="billing-action">
+      <button type="button" onClick={download} disabled={busy} className="button button-secondary">
+        {busy ? <Spinner /> : <Download size={15} aria-hidden />}
         {busy ? 'Preparing export…' : 'Download my data (JSON)'}
       </button>
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-oxblood">
-          {error}
+      {error ? (
+        <p className="auth-error billing-action-error" role="alert">
+          <TriangleAlert size={13} aria-hidden /> {error}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -240,64 +236,62 @@ export function DeleteAccountForm({ hasPassword, planName }: { hasPassword: bool
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <div className="flex items-start gap-2.5 rounded-[4px] border border-oxblood/25 bg-oxblood/[0.05] p-4 text-sm leading-relaxed text-ink-soft">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-oxblood" aria-hidden />
-        <div>
-          <p className="font-semibold text-oxblood">This cannot be undone.</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-            Deleting your account permanently removes your cases, hearings, sealed reports, evidence dossiers and
-            sessions. Public share links stop working immediately. {planName !== 'Free' && (
-              <>You are on the {planName} plan — cancel any active subscription in the billing portal before deleting, or the deletion will be refused while Paddle billing is still active.</>
-            )}
-            {planName === 'Free' && 'Download an account export first if you want to keep a copy.'}
-          </p>
-        </div>
+    <form onSubmit={onSubmit} className="settings-form" noValidate>
+      <div className="danger-panel">
+        <b aria-hidden>!</b>
+        <p>
+          <strong>This cannot be undone.</strong> Deleting your account permanently removes your cases, hearings,
+          sealed reports, evidence dossiers and sessions. Public share links stop working immediately.{' '}
+          {planName !== 'Free' ? (
+            <>
+              You are on the {planName} plan — cancel any active subscription in the billing portal before deleting,
+              or the deletion will be refused while Paddle billing is still active.
+            </>
+          ) : (
+            'Download an account export first if you want to keep a copy.'
+          )}
+        </p>
       </div>
 
-      {error && <FormError message={error} />}
+      <FormError message={error} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="delete-confirm" className="label">
-            Type <span className="mono text-oxblood">DELETE</span> to confirm
-          </label>
+      <div className="settings-section-content">
+        <label htmlFor="delete-confirm">
+          Type <em className="danger-word">DELETE</em> to confirm
           <input
             id="delete-confirm"
-            className="input"
             autoComplete="off"
             placeholder="DELETE"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             aria-invalid={confirmText.length > 0 && !armed ? 'true' : undefined}
           />
-        </div>
+        </label>
         {hasPassword && (
-          <div>
-            <label htmlFor="delete-password" className="label">
-              Your password
-            </label>
+          <label htmlFor="delete-password">
+            Your password
             <input
               id="delete-password"
               type="password"
-              className="input"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-          </div>
+          </label>
         )}
       </div>
 
-      <button type="submit" className="btn btn-primary" disabled={busy || !armed || (hasPassword && !password)}>
-        {busy ? <Spinner /> : <Trash2 className="h-4 w-4" aria-hidden />}
-        {busy ? 'Deleting account…' : 'Delete my account permanently'}
-      </button>
-      {!armed && (
-        <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <TriangleAlert className="h-3.5 w-3.5" aria-hidden /> The button unlocks once you type DELETE.
-        </p>
-      )}
+      <div className="settings-form-foot">
+        <button type="submit" className="button button-danger" disabled={busy || !armed || (hasPassword && !password)}>
+          {busy ? <Spinner /> : <Trash2 size={15} aria-hidden />}
+          {busy ? 'Deleting account…' : 'Delete my account permanently'}
+        </button>
+        {!armed && (
+          <p className="settings-hint">
+            <TriangleAlert size={13} aria-hidden /> The button unlocks once you type DELETE.
+          </p>
+        )}
+      </div>
     </form>
   );
 }

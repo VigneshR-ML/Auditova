@@ -1,61 +1,22 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronRight,
-  Clock,
-  ExternalLink,
-  FileText,
-  Gavel,
-  History,
-  Link2,
-  LoaderCircle,
-  Pencil,
-  Scale,
-  TriangleAlert,
-} from 'lucide-react';
+import { ArrowRight, ExternalLink, Gavel } from 'lucide-react';
 import { getCurrentSession } from '@/lib/auth/session';
 import { getCaseForUser } from '@/lib/repo';
 import { listRunsForCase } from '@/lib/case-service';
 import { getQuotaSnapshot } from '@/lib/usage';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { ArchiveToggle, OpenHearingButton } from '@/components/app/CaseActions';
-import { fmtDate, fmtDateTime } from '@/components/report/Section';
-import type { RunStatus, Verdict } from '@/lib/types';
+import { fmtDate, fmtDateTime, Mark } from '@/components/report/Section';
 
 export const dynamic = 'force-dynamic';
 
-function RunStatusChip({ status, progress, verdict, score }: { status: RunStatus; progress: number; verdict: Verdict | null; score: number | null }) {
-  if (status === 'queued' || status === 'running') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-brass/40 bg-brass/[0.10] px-2.5 py-1 text-xs font-semibold text-brass-dark">
-        <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden />
-        {status === 'queued' ? 'Queued' : 'In hearing'} · {Math.round(progress)}%
-      </span>
-    );
-  }
-  if (status === 'failed') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-oxblood/30 bg-oxblood/[0.07] px-2.5 py-1 text-xs font-semibold text-oxblood">
-        <TriangleAlert className="h-3 w-3" aria-hidden /> Failed
-      </span>
-    );
-  }
-  if (status === 'cancelled') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-ink/[0.03] px-2.5 py-1 text-xs font-semibold text-ink-muted">
-        Cancelled
-      </span>
-    );
-  }
-  if (!verdict) return <span className="pill text-ink-muted">Sealed</span>;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <VerdictBadge verdict={verdict} size="sm" />
-      {score !== null && <span className="mono text-xs font-semibold text-ink">{score.toFixed(1)}/100</span>}
-    </span>
-  );
+function CaseStatusMark({ status, archived }: { status: string; archived: boolean }) {
+  if (archived) return <Mark tone="quiet">Archived</Mark>;
+  if (status === 'running') return <Mark tone="research">Running</Mark>;
+  if (status === 'ready') return <Mark tone="support">Ready</Mark>;
+  if (status === 'failed') return <Mark tone="against">Failed</Mark>;
+  return <Mark tone="warning">Draft</Mark>;
 }
 
 export default async function CasePage({
@@ -80,45 +41,21 @@ export default async function CasePage({
   const auditWarning = audit_error ? decodeURIComponent(audit_error).slice(0, 300) : null;
 
   return (
-    <div className="container-page py-8 sm:py-11">
-      <Link href="/app" className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-oxblood">
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to docket
-      </Link>
-
-      {archived && (
-        <div className="mt-5 flex flex-col gap-3 rounded-[4px] border border-brass/40 bg-brass/[0.08] p-4 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-2.5">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-brass-dark" aria-hidden />
-            <span>
-              <strong className="text-ink">This case is archived</strong> (since {fmtDate(found.archived_at)}). It is
-              read-only and does not count toward your active case limit. Restore it to edit or open new hearings.
-            </span>
-          </p>
-          <ArchiveToggle caseId={found.id} archived className="shrink-0" />
+    <div className="app-page case-file-page">
+      <div className="app-page-header">
+        <div>
+          <span className="figure-label">
+            CASE FILE / {found.id.slice(0, 8).toUpperCase()}{' '}
+            {latest ? `· ${latest.status === 'completed' ? `LATEST V${latest.version} SEALED` : latest.status.toUpperCase()}` : '· NOT HEARD'}
+          </span>
+          <h1>{found.title}</h1>
+          <p>{found.one_liner}</p>
         </div>
-      )}
-
-      {auditWarning && !archived && (
-        <div role="alert" className="mt-5 rounded-[4px] border border-oxblood/30 bg-oxblood/[0.06] px-4 py-3 text-sm text-oxblood">
-          The case was filed, but the hearing could not be opened: {auditWarning}
-        </div>
-      )}
-
-      <header className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="docket text-brass-dark">Case file · {found.id.slice(0, 8)}</span>
-            {latest && <RunStatusChip status={latest.status} progress={latest.progress} verdict={latest.verdict} score={latest.score} />}
-          </div>
-          <h1 className="mt-2 max-w-3xl text-[2rem] leading-[1.08] sm:text-[2.5rem]">{found.title}</h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-soft">{found.one_liner}</p>
-        </div>
-
         {!archived && (
-          <div className="flex shrink-0 flex-wrap items-start gap-2.5 lg:flex-col lg:items-end">
+          <div className="page-header-actions case-file-actions">
             {activeRun ? (
-              <Link href={`/app/runs/${activeRun.id}`} className="btn btn-dark">
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Hearing in progress <ArrowRight className="h-4 w-4" aria-hidden />
+              <Link href={`/app/runs/${activeRun.id}`} className="button">
+                <Gavel size={15} aria-hidden /> Hearing in progress <ArrowRight size={15} aria-hidden />
               </Link>
             ) : (
               <OpenHearingButton
@@ -128,222 +65,220 @@ export default async function CasePage({
                 auditsRemaining={quota.auditsRemaining}
               />
             )}
-            <div className="flex items-center gap-2">
-              <Link href={`/app/cases/${found.id}/edit`} className="btn btn-outline btn-sm">
-                <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit filing
-              </Link>
-              <ArchiveToggle caseId={found.id} archived={false} />
-            </div>
+            <Link href={`/app/cases/${found.id}/edit`} className="button button-secondary">
+              Edit filing
+            </Link>
+            <ArchiveToggle caseId={found.id} archived={false} />
           </div>
         )}
-      </header>
+      </div>
 
-      <div className="mt-9 grid gap-6 lg:grid-cols-[1.55fr_1fr]">
-        <div className="min-w-0 space-y-6">
-          {/* Filing */}
-          <section className="card p-5 sm:p-7">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-brass-dark" aria-hidden />
-              <h2 className="font-display text-xl">The filing on record</h2>
+      {archived && (
+        <p className="auth-notice case-file-notice" role="status">
+          <strong>This case is archived</strong> (since {fmtDate(found.archived_at)}). It is read-only and does not
+          count toward your active case limit. Restore it to edit or open new hearings.
+        </p>
+      )}
+      {auditWarning && !archived && (
+        <p className="auth-error case-file-notice" role="alert">
+          The case was filed, but the hearing could not be opened: {auditWarning}
+        </p>
+      )}
+
+      <div className="case-file-layout">
+        <div className="case-file-main">
+          {/* ── The filing ─────────────────────────────────────────────────── */}
+          <section aria-label="The filing on record">
+            <p className="document-subhead">The filing on record</p>
+            <p className="report-lede case-file-description">{found.description}</p>
+            <div className="brief-grid-document">
+              <div>
+                <span>PAYING CUSTOMER</span>
+                <p>{found.customer}</p>
+              </div>
+              <div>
+                <span>BUSINESS MODEL</span>
+                <p>{found.business_model}</p>
+              </div>
+              {found.price_point ? (
+                <div>
+                  <span>PRICE POINT</span>
+                  <p>{found.price_point}</p>
+                </div>
+              ) : null}
+              {found.stage ? (
+                <div>
+                  <span>STAGE</span>
+                  <p>{found.stage}</p>
+                </div>
+              ) : null}
+              {found.geography ? (
+                <div>
+                  <span>FIRST MARKET</span>
+                  <p>{found.geography}</p>
+                </div>
+              ) : null}
+              {found.founder_advantage ? (
+                <div className="brief-wide">
+                  <span>FOUNDER ADVANTAGE</span>
+                  <p>{found.founder_advantage}</p>
+                </div>
+              ) : null}
             </div>
-            <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-ink-soft">{found.description}</p>
 
-            <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-rule pt-5 sm:grid-cols-2">
-              <div>
-                <dt className="docket-sm text-ink-muted">Paying customer</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.customer}</dd>
+            {found.links.length > 0 && (
+              <div className="ruling-block">
+                <p className="document-subhead">Submitted links</p>
+                <ul className="case-links">
+                  {found.links.map((href, i) => (
+                    <li key={`${href}-${i}`}>
+                      <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+                        {href} <ExternalLink size={12} aria-hidden />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div>
-                <dt className="docket-sm text-ink-muted">Business model</dt>
-                <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.business_model}</dd>
+            )}
+
+            {found.notes && (
+              <div className="ruling-block">
+                <p className="document-subhead">Private notes</p>
+                <p className="case-file-notes">{found.notes}</p>
               </div>
-              {found.price_point && (
-                <div>
-                  <dt className="docket-sm text-ink-muted">Price point</dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.price_point}</dd>
-                </div>
-              )}
-              {found.stage && (
-                <div>
-                  <dt className="docket-sm text-ink-muted">Stage</dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.stage}</dd>
-                </div>
-              )}
-              {found.geography && (
-                <div>
-                  <dt className="docket-sm text-ink-muted">First market</dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.geography}</dd>
-                </div>
-              )}
-              {found.founder_advantage && (
-                <div className="sm:col-span-2">
-                  <dt className="docket-sm text-ink-muted">Founder advantage</dt>
-                  <dd className="mt-1 text-sm leading-relaxed text-ink-soft">{found.founder_advantage}</dd>
-                </div>
-              )}
-              {found.links.length > 0 && (
-                <div className="sm:col-span-2">
-                  <dt className="docket-sm text-ink-muted">Submitted links</dt>
-                  <dd className="mt-1.5">
-                    <ul className="space-y-1.5">
-                      {found.links.map((href, i) => (
-                        <li key={`${href}-${i}`}>
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer nofollow"
-                            className="inline-flex max-w-full items-center gap-1.5 text-sm text-oxblood hover:underline"
-                          >
-                            <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                            <span className="truncate">{href}</span>
-                            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </dd>
-                </div>
-              )}
-              {found.notes && (
-                <div className="sm:col-span-2">
-                  <dt className="docket-sm text-ink-muted">Private notes</dt>
-                  <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{found.notes}</dd>
-                </div>
-              )}
-            </dl>
+            )}
           </section>
 
-          {/* Hearings */}
-          <section className="card p-5 sm:p-7">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <History className="h-4 w-4 text-brass-dark" aria-hidden />
-                <h2 className="font-display text-xl">Hearings</h2>
-              </div>
-              <span className="mono text-xs text-ink-muted">{runs.length} total</span>
-            </div>
-
+          {/* ── Hearings ─────────────────────────────────────────────────────── */}
+          <section aria-label="Hearings on record">
+            <p className="document-subhead">
+              Hearings on record <em className="form-count">{runs.length}</em>
+            </p>
             {runs.length === 0 ? (
-              <div className="mt-5 rounded-[4px] border border-dashed border-rule p-6 text-center">
-                <Gavel className="mx-auto h-5 w-5 text-ink-muted" aria-hidden />
-                <p className="mt-2.5 font-display text-lg">No hearings have been held yet.</p>
-                <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-ink-muted">
-                  Open a hearing to gather live public evidence, score 14 weighted dimensions, run the adversarial
-                  debate and seal a cited verdict.
+              <div className="unknown-panel">
+                <b aria-hidden>!</b>
+                <p>
+                  <strong>No hearings have been held yet.</strong> Open a hearing to gather live public evidence,
+                  score 14 weighted dimensions, run the adversarial debate and seal a cited verdict.
                 </p>
               </div>
             ) : (
-              <ol className="mt-4 divide-y divide-rule">
+              <div className="version-list">
                 {runs.map((run) => (
-                  <li key={run.id}>
-                    <Link
-                      href={`/app/runs/${run.id}`}
-                      className="group -mx-2 flex flex-col gap-2.5 rounded-[4px] px-2 py-4 transition-colors hover:bg-ink/[0.03] sm:flex-row sm:items-center sm:gap-4"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="mono rounded-[3px] bg-ink px-1.5 py-0.5 text-[11px] font-semibold text-parchment">
-                            v{run.version}
-                          </span>
-                          <RunStatusChip status={run.status} progress={run.progress} verdict={run.verdict} score={run.score} />
-                        </div>
-                        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3" aria-hidden />
-                            {run.completed_at ? `Sealed ${fmtDateTime(run.completed_at)}` : `Opened ${fmtDateTime(run.created_at)}`}
-                          </span>
-                          <span className="hidden sm:inline" aria-hidden>·</span>
-                          <span>Plan: {run.plan}</span>
-                          <span className="hidden sm:inline" aria-hidden>·</span>
-                          <span className="truncate">Engine: {run.engine_label}</span>
-                        </p>
-                        {run.error && run.status === 'failed' && (
-                          <p className="mt-1.5 text-xs leading-relaxed text-oxblood">{run.error}</p>
-                        )}
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-oxblood group-hover:underline">
-                        {run.status === 'completed' ? 'Read verdict' : run.status === 'queued' || run.status === 'running' ? 'Watch hearing' : 'Open hearing'}
-                        <ChevronRight className="h-4 w-4" aria-hidden />
-                      </span>
+                  <article key={run.id}>
+                    <div>
+                      <b>v{run.version}</b>
+                      <span>HEARING</span>
+                    </div>
+                    <div>
+                      <b>{run.status.toUpperCase()}</b>
+                      <span>STATUS</span>
+                    </div>
+                    <div>
+                      <b>{run.status === 'completed' ? (run.verdict ?? '—') : run.status === 'running' || run.status === 'queued' ? `${Math.round(run.progress)}%` : '—'}</b>
+                      <span>{run.status === 'completed' ? 'VERDICT' : run.status === 'running' || run.status === 'queued' ? 'PROGRESS' : 'VERDICT'}</span>
+                    </div>
+                    <div>
+                      <b>{run.status === 'completed' && run.score !== null ? run.score.toFixed(1) : '—'}</b>
+                      <span>SCORE</span>
+                    </div>
+                    <p>
+                      {run.completed_at ? `Sealed ${fmtDateTime(run.completed_at)}` : `Opened ${fmtDateTime(run.created_at)}`}{' '}
+                      · {run.plan} · {run.engine_label}
+                      {run.error && run.status === 'failed' ? ` · ${run.error}` : ''}
+                    </p>
+                    <Link href={`/app/runs/${run.id}`}>
+                      {run.status === 'completed'
+                        ? 'Read verdict'
+                        : run.status === 'queued' || run.status === 'running'
+                          ? 'Watch hearing'
+                          : 'Open hearing'}{' '}
+                      <ArrowRight size={12} aria-hidden />
                     </Link>
-                  </li>
+                  </article>
                 ))}
-              </ol>
+              </div>
             )}
           </section>
         </div>
 
-        {/* Sidebar */}
-        <aside className="space-y-4">
-          <div className="card p-5">
-            <p className="docket text-brass-dark">Record</p>
-            <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-muted">Filed</dt>
-                <dd className="text-ink-soft">{fmtDate(found.created_at)}</dd>
+        {/* ── Aside ──────────────────────────────────────────────────────────── */}
+        <aside className="case-file-aside">
+          <div className="coverage-panel">
+            <div className="coverage-title">
+              <span>CASE RECORD</span>
+              <CaseStatusMark status={found.status} archived={archived} />
+            </div>
+            <dl className="intake-facts case-record-facts">
+              <div>
+                <dt>FILED</dt>
+                <dd>{fmtDate(found.created_at).toUpperCase()}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-muted">Last updated</dt>
-                <dd className="text-ink-soft">{fmtDate(found.updated_at)}</dd>
+              <div>
+                <dt>LAST UPDATED</dt>
+                <dd>{fmtDate(found.updated_at).toUpperCase()}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-muted">Hearings held</dt>
-                <dd className="text-ink-soft">{runs.filter((r) => r.status === 'completed').length}</dd>
+              <div>
+                <dt>HEARINGS HELD</dt>
+                <dd>{runs.filter((r) => r.status === 'completed').length}</dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-muted">Latest verdict</dt>
+              <div>
+                <dt>LATEST VERDICT</dt>
                 <dd>
                   {latest?.status === 'completed' && latest.verdict ? (
                     <VerdictBadge verdict={latest.verdict} size="sm" />
                   ) : (
-                    <span className="text-ink-muted">—</span>
+                    '—'
                   )}
                 </dd>
               </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-muted">Status</dt>
-                <dd className="capitalize text-ink-soft">{archived ? 'Archived' : found.status}</dd>
-              </div>
             </dl>
             {latest?.status === 'completed' && (
-              <Link href={`/app/runs/${latest.id}`} className="btn btn-primary btn-sm mt-5 w-full">
-                Read latest verdict <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+              <Link href={`/app/runs/${latest.id}`} className="button">
+                Read latest verdict <ArrowRight size={15} aria-hidden />
               </Link>
             )}
           </div>
 
-          <div className="card p-5">
-            <div className="flex items-center gap-2">
-              <Scale className="h-4 w-4 text-brass-dark" aria-hidden />
-              <p className="docket text-brass-dark">What a hearing does</p>
+          <div className="coverage-panel">
+            <div className="coverage-title">
+              <span>WHAT A HEARING DOES</span>
             </div>
-            <ol className="mt-4 space-y-3 text-sm leading-relaxed text-ink-soft">
-              <li className="flex gap-2.5">
-                <span className="mono mt-0.5 text-[11px] font-semibold text-brass-dark">01</span>
-                <span>Reads the filing and plans fair, buyer-focused searches.</span>
+            <ul className="grill-scope-list case-file-steps">
+              <li>
+                <b>01</b>
+                <span>
+                  <strong>Plans fair, buyer-focused searches</strong> from the filing — never the raw pitch.
+                </span>
               </li>
-              <li className="flex gap-2.5">
-                <span className="mono mt-0.5 text-[11px] font-semibold text-brass-dark">02</span>
-                <span>Gathers live evidence from HN, GitHub, Wikipedia, arXiv, Product Hunt, your links and — when configured — web search and Reddit.</span>
+              <li>
+                <b>02</b>
+                <span>
+                  <strong>Gathers live evidence</strong> from HN, GitHub, Wikipedia, arXiv, Product Hunt, your links
+                  and — when configured — web search and Reddit.
+                </span>
               </li>
-              <li className="flex gap-2.5">
-                <span className="mono mt-0.5 text-[11px] font-semibold text-brass-dark">03</span>
-                <span>Scores 14 weighted dimensions and argues both sides, citing evidence for every claim.</span>
+              <li>
+                <b>03</b>
+                <span>
+                  <strong>Scores 14 weighted dimensions</strong> and argues both sides, citing evidence for every
+                  claim.
+                </span>
               </li>
-              <li className="flex gap-2.5">
-                <span className="mono mt-0.5 text-[11px] font-semibold text-brass-dark">04</span>
-                <span>Re-opens every source to verify each quote. Unsupported dimensions are capped at 30/100, then the judge rules.</span>
+              <li>
+                <b>04</b>
+                <span>
+                  <strong>Re-opens every source</strong> to verify each quote. Unsupported dimensions are capped at
+                  30/100, then the judge rules.
+                </span>
               </li>
-            </ol>
+            </ul>
           </div>
 
-          <div className="rounded-[4px] border border-rule bg-parchment-light/70 p-4 text-xs leading-relaxed text-ink-muted">
-            <strong className="text-ink">{quota.limits.name} plan:</strong> {quota.auditsRemaining} of{' '}
-            {quota.auditsLimit} audits left this period · {quota.activeCases}/{quota.maxActiveCases} active cases.{' '}
-            <Link href="/app/billing" className="link">
-              Manage plan
-            </Link>
-          </div>
+          <p className="docket-strip-note">
+            <strong>{quota.limits.name} plan:</strong> {quota.auditsRemaining} of {quota.auditsLimit} audits left this
+            period · {quota.activeCases}/{quota.maxActiveCases} active cases. <Link href="/app/billing">Manage plan</Link>
+          </p>
         </aside>
       </div>
     </div>

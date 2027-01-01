@@ -16,21 +16,18 @@ export function OpenHearingButton({
   hasRuns = false,
   canRunAudit,
   auditsRemaining,
-  size = 'md',
   className = '',
 }: {
   caseId: string;
   hasRuns?: boolean;
   canRunAudit: boolean;
   auditsRemaining: number;
-  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsUpgrade, setNeedsUpgrade] = useState(false);
-  const sizeCls = size === 'lg' ? 'btn-lg' : size === 'sm' ? 'btn-sm' : '';
 
   async function start() {
     if (busy) return;
@@ -59,39 +56,31 @@ export function OpenHearingButton({
   }
 
   return (
-    <div className={`flex flex-col items-stretch gap-2 sm:items-end ${className}`}>
-      <button type="button" onClick={start} disabled={busy || !canRunAudit} className={`btn btn-primary ${sizeCls}`}>
-        {busy ? <Spinner /> : <Gavel className="h-4 w-4" aria-hidden />}
+    <div className={`case-action-stack ${className}`}>
+      <button type="button" onClick={start} disabled={busy || !canRunAudit} className="button">
+        {busy ? <Spinner /> : <Gavel size={15} aria-hidden />}
         {busy ? 'Opening hearing…' : hasRuns ? 'Re-run hearing' : 'Open hearing'}
-        {!busy && canRunAudit && <ArrowRight className="h-4 w-4" aria-hidden />}
+        {!busy && canRunAudit && <ArrowRight size={15} aria-hidden />}
       </button>
       {!canRunAudit && !error && (
-        <p className="text-xs text-ink-muted">
-          No audits left this period.{' '}
-          <Link href="/app/billing" className="link">
-            See plans
-          </Link>
+        <p className="case-action-note">
+          No audits left this period. <Link href="/app/billing">See plans</Link>
         </p>
       )}
       {canRunAudit && !error && (
-        <p className="text-xs text-ink-muted">
+        <p className="case-action-note">
           Uses 1 of {auditsRemaining} remaining audit{auditsRemaining === 1 ? '' : 's'}
         </p>
       )}
       {error && (
-        <p role="alert" className="flex max-w-xs items-start gap-1.5 text-xs leading-relaxed text-oxblood">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>
-            {error}
-            {needsUpgrade && (
-              <>
-                {' '}
-                <Link href="/app/billing" className="font-semibold underline underline-offset-2">
-                  Compare plans
-                </Link>
-              </>
-            )}
-          </span>
+        <p className="auth-error case-action-error" role="alert">
+          <TriangleAlert size={13} aria-hidden /> {error}
+          {needsUpgrade && (
+            <>
+              {' '}
+              <Link href="/app/billing">Compare plans</Link>
+            </>
+          )}
         </p>
       )}
     </div>
@@ -126,20 +115,26 @@ export function ArchiveToggle({
   }
 
   return (
-    <span className={`inline-flex flex-col items-start gap-1 ${className}`}>
+    <span className={`case-action-stack case-action-inline ${className}`}>
       <button
         type="button"
         onClick={toggle}
         disabled={busy}
-        className={`btn btn-sm ${archived ? 'btn-forest' : 'btn-outline'}`}
+        className={archived ? 'button' : 'button button-secondary'}
       >
-        {busy ? <Spinner /> : archived ? <ArchiveRestore className="h-3.5 w-3.5" aria-hidden /> : <Archive className="h-3.5 w-3.5" aria-hidden />}
+        {busy ? (
+          <Spinner />
+        ) : archived ? (
+          <ArchiveRestore size={15} aria-hidden />
+        ) : (
+          <Archive size={15} aria-hidden />
+        )}
         {busy ? 'Working…' : archived ? 'Restore case' : 'Archive case'}
       </button>
       {error && (
-        <span role="alert" className="max-w-xs text-xs leading-relaxed text-oxblood">
+        <em className="case-action-error" role="alert">
           {error}
-        </span>
+        </em>
       )}
     </span>
   );

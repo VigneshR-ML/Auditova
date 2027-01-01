@@ -1,21 +1,75 @@
-export function SectionHeading({
-  id,
-  eyebrow,
+import type { ReactNode } from 'react';
+
+/**
+ * Reference document section: numbered figure + display title, used inside
+ * the `.report-document` card so every block of the report reads like a
+ * numbered exhibit in a case file.
+ */
+export function DocumentSection({
+  figure,
   title,
-  intro,
+  id,
+  children,
 }: {
-  id?: string;
-  eyebrow: string;
+  figure: string;
   title: string;
-  intro?: string;
+  id?: string;
+  children: ReactNode;
 }) {
   return (
-    <div className="mb-5">
-      <p className="docket text-brass-dark">{eyebrow}</p>
-      <h2 id={id} className="mt-1.5 scroll-mt-24 text-[1.65rem] leading-tight sm:text-[2rem]">
-        {title}
-      </h2>
-      {intro && <p className="mt-2.5 max-w-3xl text-[15px] leading-relaxed text-ink-soft">{intro}</p>}
+    <section className="document-section" id={id}>
+      <div className="document-section-title">
+        <span>SECTION {figure}</span>
+        <h2>{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export type MarkTone = 'neutral' | 'support' | 'against' | 'warning' | 'research' | 'quiet';
+
+/** Small evidence-system status tag. */
+export function Mark({
+  tone = 'neutral',
+  className,
+  children,
+}: {
+  tone?: MarkTone;
+  className?: string;
+  children: ReactNode;
+}) {
+  return <span className={`mark mark-${tone}${className ? ` ${className}` : ''}`}>{children}</span>;
+}
+
+/**
+ * Reference score rule: label, big display value and a thin track. The track
+ * width is the numeric value (0–100).
+ */
+export function ScoreRule({
+  label,
+  value,
+  tone = 'ink',
+  display,
+  description,
+}: {
+  label: string;
+  value: number;
+  tone?: 'ink' | 'support' | 'research' | 'warning';
+  display?: string;
+  description?: string;
+}) {
+  const width = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  return (
+    <div className="score-rule">
+      <div className="score-rule-top">
+        <span>{label}</span>
+        <b>{display ?? value}</b>
+      </div>
+      <div className={`score-rule-track score-${tone}`}>
+        <i style={{ width: `${width}%` }} />
+      </div>
+      {description ? <small>{description}</small> : null}
     </div>
   );
 }
@@ -31,7 +85,13 @@ export function fmtDateTime(value: string | null | undefined): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export function pct(value: number | null | undefined, digits = 0): string {

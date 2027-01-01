@@ -1,17 +1,123 @@
-import {
-  Check,
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  Clock,
-  Database,
-  Info,
-  ShieldAlert,
-  ShieldCheck,
-  TriangleAlert,
-} from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import type { ReportPayload, RunRecord, SourceStatus } from '@/lib/types';
-import { SectionHeading, fmtDateTime } from './Section';
+import { DocumentSection, Mark, fmtDateTime } from './Section';
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// ── Retrieval audit ──────────────────────────────────────────────────────────
+
+export function ReportRetrievalAudit({ report }: { report: ReportPayload }) {
+  const audit = report.retrieval_audit;
+  if (!audit) return null;
+
+  const droppedTotal = audit.dropped_count + audit.below_floor_count;
+
+  return (
+    <DocumentSection id="retrieval-audit" figure="08" title="Retrieval audit">
+      <p className="section-intro">
+        Search never saw the raw pitch. The Validated Idea Brief was decomposed into targeted facets, scoped to
+        high-signal domains, fully scraped, and every page passed a strict relevance gate at{' '}
+        ≥ {audit.min_confidence.toFixed(2)} before it could reach the courtroom. Anything weaker was dropped — the
+        counts below are on record.
+      </p>
+
+      <div className="report-verdict-brief">
+        <div>
+          <span>BRIEF USED</span>
+          <p>
+            {audit.brief_used === 'validated_brief'
+              ? 'Validated Idea Brief (grilling)'
+              : 'Derived from the case filing'}
+          </p>
+        </div>
+        <div>
+          <span>PIPELINE</span>
+          <p>
+            {audit.providers.length ? audit.providers.join(' + ') : 'keyless sources'} · scrape: {audit.scrape}
+          </p>
+        </div>
+        <div>
+          <span>OUTCOME</span>
+          <p>
+            {audit.survivors} kept · {droppedTotal} dropped · {audit.retries} refinement
+            {audit.retries === 1 ? '' : 's'}
+          </p>
+        </div>
+      </div>
+
+      <div className="ruling-block">
+        <p className="document-subhead">Retrieval attempts</p>
+        <div className="report-table">
+          <div className="report-table-head">
+            <span>ATTEMPT</span>
+            <span>QUERIES</span>
+            <span>DISCOVERED</span>
+            <span>SCRAPED</span>
+            <span>SURVIVORS</span>
+            <span>DROPPED</span>
+          </div>
+          {audit.attempts.map((a) => (
+            <div className="report-table-row" key={a.attempt}>
+              <b>{a.attempt === 1 ? 'Initial facets' : `Refinement ${a.attempt - 1}`}</b>
+              <span>{a.queries.length}</span>
+              <span>{a.discovered}</span>
+              <span>{a.scraped}</span>
+              <span>
+                <Mark tone="support">{a.survivors}</Mark>
+              </span>
+              <span>{a.dropped}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="ruling-block">
+        <p className="document-subhead">Search facets & domain scopes</p>
+        <div className="brief-grid-document">
+          {audit.facets.map((f) => (
+            <div key={f.id}>
+              <span>
+                {f.facet.toUpperCase()} · {f.id}
+              </span>
+              <p>
+                {f.query}
+                <small>{f.domains.length ? f.domains.join(', ') : 'open web'}</small>
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {audit.survivors_below_target && (
+        <div className="unknown-panel">
+          <b aria-hidden>!</b>
+          <p>
+            <strong>Below target.</strong> Only {audit.survivors} source{audit.survivors === 1 ? '' : 's'} passed the{' '}
+            {audit.min_confidence.toFixed(2)} relevance gate (target: 4) after {audit.attempts.length} attempt
+            {audit.attempts.length === 1 ? '' : 's'}. Evidence coverage is sparse and uncited dimensions are capped at
+            30/100.
+          </p>
+        </div>
+      )}
+
+      {audit.limitations.length > 0 && (
+        <div className="ruling-block">
+          <p className="document-subhead">Retrieval limitations</p>
+          <ul className="falsification-list">
+            {audit.limitations.map((l, i) => (
+              <li key={i}>
+                <span>NOTED {pad2(i + 1)}</span>
+                {l}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </DocumentSection>
+  );
+}
+
+// ── Citation audit ───────────────────────────────────────────────────────────
 
 export function ReportCitationAudit({ report }: { report: ReportPayload }) {
   const audit = report.citation_audit;
@@ -41,163 +147,115 @@ export function ReportCitationAudit({ report }: { report: ReportPayload }) {
   ];
 
   return (
-    <section id="citation-audit" className="scroll-mt-24">
-      <SectionHeading
-        eyebrow="Citation-faithfulness guard"
-        title="Every citation, checked against its source"
-        intro="Before the verdict was sealed, the guard re-opened every retrieved document and searched for the exact text each claim cited. Claims whose quotes could not be found lost their grounding; evidence-dependent dimensions without a verified citation were capped at 30/100."
-      />
+    <DocumentSection id="citation-audit" figure="09" title="Citation audit">
+      <p className="section-intro">
+        Before the verdict was sealed, the guard re-opened every retrieved document and searched for the exact text
+        each claim cited. Claims whose quotes could not be found lost their grounding; evidence-dependent dimensions
+        without a verified citation were capped at 30/100.
+      </p>
 
-      <div className="card overflow-hidden">
-        <div
-          className={`flex flex-col gap-3 border-b p-5 sm:flex-row sm:items-center sm:justify-between ${
-            audit.passed ? 'border-forest/20 bg-forest/[0.05]' : 'border-oxblood/20 bg-oxblood/[0.05]'
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            {audit.passed ? (
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden />
-            ) : (
-              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-oxblood" aria-hidden />
-            )}
-            <div>
-              <p className={`font-display text-lg font-semibold ${audit.passed ? 'text-forest' : 'text-oxblood'}`}>
-                {audit.passed ? 'Citation guard passed' : 'Citation guard flagged gaps'}
-              </p>
-              <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">
-                {audit.passed
-                  ? 'At least 80% of claims are grounded in verified quotes. Unverified details are listed below.'
-                  : 'Fewer than 80% of claims are grounded in verified quotes. Confidence was downgraded and unverified claims are listed below.'}
-              </p>
-            </div>
+      <div className={`audit-banner${audit.passed ? '' : ' audit-failed'}`}>
+        <Mark tone={audit.passed ? 'support' : 'against'}>{audit.passed ? 'Guard passed' : 'Gaps found'}</Mark>
+        <p>
+          {audit.passed
+            ? 'At least 80% of claims are grounded in verified quotes. Unverified details are listed below.'
+            : 'Fewer than 80% of claims are grounded in verified quotes. Confidence was downgraded and unverified claims are listed below.'}
+        </p>
+      </div>
+
+      <div className="audit-stats">
+        {stats.map((s) => (
+          <div className="audit-stat" key={s.label}>
+            <span>{s.label.toUpperCase()}</span>
+            <b>{s.value}</b>
+            <small>{s.hint}</small>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] ${
-                audit.passed ? 'border-forest/25 bg-forest/[0.07] text-forest' : 'border-oxblood/25 bg-oxblood/[0.07] text-oxblood'
-              }`}
-            >
-              {audit.passed ? <Check className="h-3.5 w-3.5" aria-hidden /> : <CircleAlert className="h-3.5 w-3.5" aria-hidden />}
-              {audit.passed ? 'grounded' : 'gaps found'}
-            </span>
-          </div>
-        </div>
+        ))}
+      </div>
 
-        <div className="grid grid-cols-2 gap-px bg-rule lg:grid-cols-4">
-          {stats.map((s) => (
-            <div key={s.label} className="bg-parchment-light p-5">
-              <p className="docket-sm text-ink-muted">{s.label}</p>
-              <p className="mt-2 font-display text-3xl font-semibold leading-none text-ink">{s.value}</p>
-              <p className="mt-2 text-xs leading-relaxed text-ink-muted">{s.hint}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="border-t border-rule p-5 sm:p-6">
-          <p className="docket text-brass-dark">How to read this</p>
-          <ul className="mt-3 grid gap-2 text-sm leading-relaxed text-ink-soft sm:grid-cols-2">
-            <li className="flex items-start gap-2">
-              <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
-              <span>
-                <strong className="text-ink">Verified</strong> — the quoted text appears in the retrieved source
-                (after whitespace and punctuation normalisation).
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-brass-dark" aria-hidden />
-              <span>
-                <strong className="text-ink">Fuzzy</strong> — the quote closely matches a passage in the source but
-                not verbatim; treated as grounded, still readable.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-oxblood" aria-hidden />
-              <span>
-                <strong className="text-ink">Unverified</strong> — the quote could not be located; the claim is
-                <span className="mono"> grounded:false</span> and never counted as evidence.
-              </span>
-            </li>
-            <li className="flex items-start gap-2">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-oxblood" aria-hidden />
-              <span>
-                <strong className="text-ink">The 30-point cap</strong> — dimensions that need external evidence with
-                zero verified citations cannot score above 30/100, however confident the analysis was.
-              </span>
-            </li>
-          </ul>
-        </div>
+      <div className="ruling-block">
+        <p className="document-subhead">How to read this</p>
+        <ul className="falsification-list">
+          <li>
+            <span>VERIFIED</span>
+            The quoted text appears in the retrieved source (after whitespace and punctuation normalisation).
+          </li>
+          <li>
+            <span>FUZZY</span>
+            The quote closely matches a passage in the source but not verbatim; treated as grounded, still readable.
+          </li>
+          <li>
+            <span>UNVERIFIED</span>
+            The quote could not be located; the claim is marked <em>not grounded</em> and never counted as evidence.
+          </li>
+          <li>
+            <span>THE 30-POINT CAP</span>
+            Dimensions that need external evidence with zero verified citations cannot score above 30/100, however
+            confident the analysis was.
+          </li>
+        </ul>
       </div>
 
       {unverified.length > 0 && (
-        <div className="card-flat mt-4 overflow-hidden">
-          <div className="border-b border-rule bg-oxblood/[0.04] px-5 py-3">
-            <p className="docket text-oxblood">Unverified claims ({unverified.length})</p>
-          </div>
-          <ul className="divide-y divide-rule">
+        <div className="ruling-block">
+          <p className="document-subhead">Unverified claims ({unverified.length})</p>
+          <ul className="falsification-list">
             {unverified.map((u, i) => (
-              <li key={i} className="px-5 py-4">
-                <p className="docket-sm text-ink-muted">{u.where}</p>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">{u.claim}</p>
-                {u.issues.length > 0 && (
-                  <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-oxblood">
-                    {u.issues.map((issue, j) => (
-                      <li key={j}>{issue}</li>
-                    ))}
-                  </ul>
-                )}
+              <li key={i}>
+                <span>{u.where.toUpperCase()}</span>
+                {u.claim}
+                {u.issues.length > 0 && <small className="audit-issues">{u.issues.join(' · ')}</small>}
               </li>
             ))}
           </ul>
         </div>
       )}
-    </section>
+    </DocumentSection>
   );
 }
 
-const SOURCE_STATUS_UI: Record<SourceStatus['status'], { label: string; cls: string; icon: React.ReactNode }> = {
-  ok: { label: 'Collected', cls: 'border-forest/25 bg-forest/[0.07] text-forest', icon: <Check className="h-3 w-3" aria-hidden /> },
-  empty: { label: 'No hits', cls: 'border-ink/15 bg-ink/[0.04] text-ink-muted', icon: <Clock className="h-3 w-3" aria-hidden /> },
-  skipped: { label: 'Skipped', cls: 'border-ink/15 bg-transparent text-ink-muted', icon: <Info className="h-3 w-3" aria-hidden /> },
-  error: { label: 'Error', cls: 'border-oxblood/25 bg-oxblood/[0.06] text-oxblood', icon: <CircleAlert className="h-3 w-3" aria-hidden /> },
+// ── Sources queried ─────────────────────────────────────────────────────────
+
+const SOURCE_STATUS_UI: Record<SourceStatus['status'], { label: string; tone: 'support' | 'neutral' | 'quiet' | 'warning' | 'against' }> = {
+  ok: { label: 'Collected', tone: 'support' },
+  empty: { label: 'No hits', tone: 'neutral' },
+  skipped: { label: 'Skipped', tone: 'quiet' },
+  error: { label: 'Error', tone: 'against' },
 };
 
 export function ReportSources({ report }: { report: ReportPayload }) {
   const sources = report.sources_queried ?? [];
   return (
-    <section id="sources" className="scroll-mt-24">
-      <SectionHeading
-        eyebrow="Where the evidence came from"
-        title="Sources queried"
-        intro="Every retrieval stage reports what it did. Keyless public sources always run; premium search providers, Reddit and LLM deliberation only run when the deployment has their keys. Skipped or errored sources are shown, never hidden."
-      />
+    <DocumentSection id="sources" figure="11" title="Sources queried">
+      <p className="section-intro">
+        Every retrieval stage reports what it did. Keyless public sources always run; premium search providers,
+        Reddit and LLM deliberation only run when the deployment has their keys. Skipped or errored sources are
+        shown, never hidden.
+      </p>
       {sources.length === 0 ? (
-        <p className="text-sm text-ink-muted">No source status was recorded for this hearing.</p>
+        <p className="section-intro">No source status was recorded for this hearing.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="sources-grid">
           {sources.map((s) => {
             const ui = SOURCE_STATUS_UI[s.status] ?? SOURCE_STATUS_UI.empty;
             return (
-              <div key={s.id} className="card-flat flex flex-col p-4">
-                <div className="flex items-center gap-2">
-                  <Database className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
-                  <p className="font-semibold leading-snug text-ink">{s.label}</p>
+              <div className="source-card" key={s.id}>
+                <div className="source-card-head">
+                  <b>{s.label}</b>
+                  <Mark tone={ui.tone}>{ui.label}</Mark>
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ui.cls}`}>
-                    {ui.icon}
-                    {ui.label}
-                  </span>
-                  <span className="pill">kept {s.count}</span>
-                </div>
-                {s.note && <p className="mt-2 break-words text-xs leading-relaxed text-ink-muted">{s.note}</p>}
+                <span className="source-card-meta">KEPT {s.count}</span>
+                {s.note ? <p>{s.note}</p> : null}
               </div>
             );
           })}
         </div>
       )}
-    </section>
+    </DocumentSection>
   );
 }
+
+// ── Method & provenance ──────────────────────────────────────────────────────
 
 export function ReportMethod({
   report,
@@ -210,72 +268,80 @@ export function ReportMethod({
 }) {
   const limitations = report.limitations ?? [];
   return (
-    <section id="method" className="scroll-mt-24">
-      <SectionHeading
-        eyebrow="Record & limitations"
-        title="Method, provenance & what this report does not know"
-        intro="A verdict is only as honest as its caveats. This is how the hearing was run and where its evidence stops."
-      />
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="card p-5 sm:p-6">
-          <p className="docket text-brass-dark">Limitations on record</p>
-          <ul className="mt-3 space-y-2.5">
+    <DocumentSection id="method" figure="12" title="Method, provenance & limits">
+      <p className="section-intro">
+        A verdict is only as honest as its caveats. This is how the hearing was run and where its evidence stops.
+      </p>
+
+      <div className="brief-grid-document">
+        <div>
+          <span>ENGINE</span>
+          <p>
+            {report.engine.label}
+            {report.engine.model ? ` · ${report.engine.model}` : ''}
+          </p>
+        </div>
+        <div>
+          <span>RUBRIC</span>
+          <p>
+            {report.scoring.rubric} ({report.scoring.weights_version})
+          </p>
+        </div>
+        <div>
+          <span>HEARING</span>
+          <p>
+            v{run.version} · plan {run.plan} · run {run.id.slice(0, 8)}
+          </p>
+        </div>
+        <div>
+          <span>SEALED</span>
+          <p>{fmtDateTime(report.generated_at)}</p>
+        </div>
+        <div>
+          <span>CITATIONS CHECKED</span>
+          <p>{report.citation_audit.total_citations}</p>
+        </div>
+        <div>
+          <span>EVIDENCE ENVELOPE</span>
+          <p>auditova.evidence-envelope/v1</p>
+        </div>
+      </div>
+
+      <div className="ruling-block">
+        <p className="document-subhead">Limitations on record</p>
+        {limitations.length === 0 ? (
+          <p className="section-intro">No limitations were recorded.</p>
+        ) : (
+          <ul className="falsification-list">
             {limitations.map((l, i) => (
-              <li key={i} className="flex items-start gap-2.5 text-sm leading-relaxed text-ink-soft">
-                <span className="mono mt-0.5 shrink-0 text-[11px] text-ink-muted">{String(i + 1).padStart(2, '0')}</span>
-                <span>{l}</span>
+              <li key={i}>
+                <span>LIMITATION {pad2(i + 1)}</span>
+                {l}
               </li>
             ))}
           </ul>
-        </div>
-        <aside className="card p-5 sm:p-6">
-          <p className="docket text-brass-dark">Provenance</p>
-          <dl className="mt-4 space-y-3 text-sm">
-            <div>
-              <dt className="docket-sm text-ink-muted">Engine</dt>
-              <dd className="mt-0.5 text-ink-soft">{report.engine.label}</dd>
-            </div>
-            <div>
-              <dt className="docket-sm text-ink-muted">Rubric</dt>
-              <dd className="mt-0.5 text-ink-soft">
-                {report.scoring.rubric} <span className="mono text-xs text-ink-muted">({report.scoring.weights_version})</span>
-              </dd>
-            </div>
-            <div>
-              <dt className="docket-sm text-ink-muted">Hearing</dt>
-              <dd className="mt-0.5 text-ink-soft">
-                v{run.version} · plan {run.plan} · run {run.id.slice(0, 8)}
-              </dd>
-            </div>
-            <div>
-              <dt className="docket-sm text-ink-muted">Sealed</dt>
-              <dd className="mt-0.5 text-ink-soft">{fmtDateTime(report.generated_at)}</dd>
-            </div>
-            <div>
-              <dt className="docket-sm text-ink-muted">Documents retained</dt>
-              <dd className="mt-0.5 text-ink-soft">{report.citation_audit.total_citations} citations checked</dd>
-            </div>
-          </dl>
-          <div className="mt-5 rounded-[3px] border border-rule bg-parchment/60 p-3.5">
-            <p className="docket-sm flex items-center gap-1.5 text-ink-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-forest" aria-hidden /> Verifiable evidence envelope
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">
-              {mode === 'owner'
-                ? 'Download the Evidence Envelope from the toolbar to get every claim, the exact matched quote, the source URL and a SHA-256 hash of each retrieved document, sealed by an integrity hash over the whole record.'
-                : 'The report owner can export the verifiable Evidence Envelope: every claim, matched quote, source URL and a SHA-256 hash of each retrieved document, sealed by one integrity hash.'}{' '}
-              <span className="mono">auditova.evidence-envelope/v1</span>
-            </p>
-          </div>
-          {report.judge_verdict_overridden && (
-            <p className="mt-4 flex items-start gap-2 rounded-[3px] border border-brass/35 bg-brass/[0.08] p-3 text-xs leading-relaxed text-ink-soft">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brass-dark" aria-hidden />
-              The deliberation engine proposed a verdict outside the evidence-capped score band. The deterministic
-              ruling was restored so the arithmetic and the verdict cannot disagree.
-            </p>
-          )}
-        </aside>
+        )}
       </div>
-    </section>
+
+      {report.judge_verdict_overridden && (
+        <div className="unknown-panel">
+          <b aria-hidden>!</b>
+          <p>
+            <strong>Verdict restored to the score band.</strong> The deliberation engine proposed a verdict outside
+            the evidence-capped score band, so the deterministic ruling was restored — the arithmetic and the verdict
+            cannot disagree.
+          </p>
+        </div>
+      )}
+
+      <p className="cites-note">
+        <ShieldCheck size={14} aria-hidden />
+        <span>
+          {mode === 'owner'
+            ? 'Download the Evidence Envelope from the toolbar to get every claim, the exact matched quote, the source URL and a SHA-256 hash of each retrieved document, sealed by an integrity hash over the whole record.'
+            : 'The report owner can export the verifiable Evidence Envelope: every claim, matched quote, source URL and a SHA-256 hash of each retrieved document, sealed by one integrity hash.'}
+        </span>
+      </p>
+    </DocumentSection>
   );
 }

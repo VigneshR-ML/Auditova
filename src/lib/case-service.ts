@@ -107,8 +107,8 @@ export async function createCase(userId: string, input: CaseInput): Promise<Case
     const res = await client.query(
       `insert into cases
          (user_id, title, one_liner, description, customer, business_model, price_point, stage, geography,
-          founder_advantage, links, notes)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12)
+          founder_advantage, links, notes, validated_brief)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13::jsonb)
        returning ${CASE_COLUMNS}`,
       [
         userId,
@@ -123,6 +123,7 @@ export async function createCase(userId: string, input: CaseInput): Promise<Case
         input.founder_advantage,
         JSON.stringify(input.links ?? []),
         input.notes,
+        JSON.stringify(input.validated_brief ?? null),
       ],
     );
     const c = mapCaseRow(res.rows[0]);
@@ -146,6 +147,7 @@ const PATCHABLE: { key: keyof CaseInput; column: string; json?: boolean }[] = [
   { key: 'founder_advantage', column: 'founder_advantage' },
   { key: 'links', column: 'links', json: true },
   { key: 'notes', column: 'notes' },
+  { key: 'validated_brief', column: 'validated_brief', json: true },
 ];
 
 export async function updateCase(userId: string, caseId: string, patch: Partial<CaseInput>): Promise<CaseRecord | null> {

@@ -7,6 +7,7 @@ import type {
   CaseInput,
   CaseRecord,
   EvidenceRow,
+  IdeaBrief,
   ReportPayload,
   ReportRecord,
   RunRecord,
@@ -35,7 +36,7 @@ function obj<T>(value: unknown, fallback: T): T {
 }
 
 export const CASE_COLUMNS = `id, user_id, title, one_liner, description, customer, business_model, price_point, stage, geography,
-  founder_advantage, links, notes, status, latest_run_id, archived_at, created_at, updated_at`;
+  founder_advantage, links, notes, validated_brief, status, latest_run_id, archived_at, created_at, updated_at`;
 
 export function mapCaseRow(row: Record<string, any>): CaseRecord {
   return {
@@ -52,6 +53,8 @@ export function mapCaseRow(row: Record<string, any>): CaseRecord {
     founder_advantage: row.founder_advantage ?? '',
     links: Array.isArray(row.links) ? (row.links as string[]) : [],
     notes: row.notes ?? '',
+    validated_brief:
+      row.validated_brief && typeof row.validated_brief === 'object' ? (row.validated_brief as IdeaBrief) : null,
     status: row.status ?? 'draft',
     latest_run_id: row.latest_run_id ?? null,
     archived_at: iso(row.archived_at),

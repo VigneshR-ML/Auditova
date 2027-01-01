@@ -20,6 +20,8 @@ export interface ResearchDoc {
   content: string;
   kind?: string;
   query?: string;
+  /** Relevance-gate confidence (0..1). Set by the retrieval pipeline. */
+  relevance?: number;
   metadata?: Record<string, unknown>;
 }
 
@@ -35,6 +37,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   github: 'GitHub',
   wikipedia: 'Wikipedia',
   arxiv: 'arXiv',
+  pubmed: 'PubMed',
   producthunt: 'Product Hunt',
   user_link: 'User-provided link',
 };
@@ -533,6 +536,63 @@ export async function searchArxiv(query: string, limit = 3): Promise<{ docs: Res
   }
 }
 
+// ── PubMed E-utilities (keyless, health/medical claims only) ─────────────────
+
+export async function searchPubMed(query: string, limit = 3): Promise<{ docs: ResearchDoc[]; error?: string }> {
+  try {
+    const term = query
+      .split(/\s+/)
+      .filter((t) => t.length > 1)
+      .slice(0, 10)
+      .join(' ')
+      .trim();
+    if (!term) return { docs: [] };
+    const t = Math.min(timeoutMs(), 10_000);
+    const searchUrl =
+      `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term=${encodeURIComponent(term)}` +
+      `&retmax=${Math.min(limit, 5)}&retmode=json&sort=relevance`;
+    const search = (await fetchJson(searchUrl, { timeoutMs: t })) as {
+      esearchresult?: { idlist?: string[] };
+    };
+    const ids = (search.esearchresult?.idlist ?? []).filter((id) => /^\d+$/.test(id));
+    if (ids.length === 0) return { docs: [] };
+    const res = await fetch(
+      `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=${ids.join(',')}&rettype=abstract&retmode=xml`,
+      {
+        headers: { 'user-agent': 'AuditovaBot/1.0 (+https://auditova.app)' },
+        signal: AbortSignal.timeout(t),
+      },
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const xml = await res.text();
+    const articles = xml.match(/<PubmedArticle>[\s\S]*?<\/PubmedArticle>/g) ?? [];
+    const docs: (ResearchDoc | null)[] = [];
+    for (const art of articles) {
+      const pmid = xmlText(art.match(/<PMID[^>]*>([\s\S]*?)<\/PMID>/)?.[1] ?? '');
+      const title = xmlText(art.match(/<ArticleTitle>([\s\S]*?)<\/ArticleTitle>/)?.[1] ?? '');
+      const abstractParts = (art.match(/<AbstractText[^>]*>[\s\S]*?<\/AbstractText>/g) ?? []).map((part) => xmlText(part));
+      const abstract = abstractParts.join(' ').trim();
+      const journal = xmlText(art.match(/<Journal>[\s\S]*?<Title>([\s\S]*?)<\/Title>/)?.[1] ?? '');
+      const year = xmlText(art.match(/<PubDate>[\s\S]*?<Year>(\d{4})<\/Year>/)?.[1] ?? '');
+      if (!pmid || !title || !abstract) continue;
+      docs.push(
+        makeDoc({
+          source: 'pubmed',
+          url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
+          title,
+          published_at: year ? `${year}-01-01` : null,
+          content: `${title}. ${abstract}${journal ? ` (${journal})` : ''}`,
+          kind: 'market_signal',
+          metadata: { pmid, journal: journal || null },
+        }),
+      );
+    }
+    return { docs: docs.filter((d): d is ResearchDoc => Boolean(d)) };
+  } catch (err) {
+    return { docs: [], error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 // ── Product Hunt RSS feed (keyless) ──────────────────────────────────────────
 
 export async function fetchProductHuntFeed(): Promise<{ docs: ResearchDoc[]; error?: string }> {
@@ -616,7 +676,7 @@ export function isPrivateIp(ip: string): boolean {
   return true;
 }
 
-async function assertPublicUrl(url: URL): Promise<void> {
+export async function assertPublicUrl(url: URL): Promise<void> {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Only http(s) URLs are allowed');
   if (url.username || url.password) throw new Error('Credentials in URLs are not allowed');
   const host = url.hostname.replace(/^\[|\]$/g, '');

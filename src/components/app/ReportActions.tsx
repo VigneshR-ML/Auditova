@@ -42,6 +42,7 @@ export function ReportActions({
   const [error, setError] = useState<string | null>(null);
   const [needsUpgrade, setNeedsUpgrade] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // The origin is only known in the browser; useSyncExternalStore keeps the
   // server snapshot ("") and the hydrated client snapshot in sync without a
@@ -96,114 +97,108 @@ export function ReportActions({
   }
 
   return (
-    <div className="card p-4 sm:p-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="docket mr-1 text-brass-dark">Report tools</span>
-
-          {exportsAllowed ? (
-            <>
-              <a href={`/api/runs/${runId}/export?format=envelope`} className="btn btn-dark btn-sm" download>
-                <FileJson className="h-3.5 w-3.5" aria-hidden /> Evidence Envelope · JSON
-              </a>
-              <a href={`/api/runs/${runId}/export?format=csv`} className="btn btn-outline btn-sm" download>
-                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden /> Claims · CSV
-              </a>
-            </>
-          ) : (
-            <>
-              <Link href="/app/billing" className="btn btn-outline btn-sm" title="Evidence Envelope exports are available on Pro and Ultra">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> Evidence Envelope
-                <span className="pill ml-1 border-brass/40 bg-brass/[0.08] text-[10px] text-brass-dark">Pro</span>
-              </Link>
-              <Link href="/app/billing" className="btn btn-outline btn-sm" title="CSV exports are available on Pro and Ultra">
-                <Lock className="h-3.5 w-3.5" aria-hidden /> Claims CSV
-                <span className="pill ml-1 border-brass/40 bg-brass/[0.08] text-[10px] text-brass-dark">Pro</span>
-              </Link>
-            </>
-          )}
-
-          <button type="button" onClick={() => window.print()} className="btn btn-ghost btn-sm">
-            <Printer className="h-3.5 w-3.5" aria-hidden /> Print / PDF
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {shareAllowed ? (
-            !shareEnabled ? (
-              <button type="button" onClick={() => toggleShare(true)} disabled={busy} className="btn btn-primary btn-sm">
-                {busy ? <Spinner /> : <Share2 className="h-3.5 w-3.5" aria-hidden />}
-                {busy ? 'Creating link…' : 'Create read-only share link'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => toggleShare(false)} disabled={busy} className="btn btn-outline btn-sm">
-                {busy ? <Spinner /> : <Link2 className="h-3.5 w-3.5" aria-hidden />}
-                {busy ? 'Turning off…' : 'Turn off share link'}
-              </button>
-            )
-          ) : (
-            <Link href="/app/billing" className="btn btn-outline btn-sm" title="Share links are available on Pro and Ultra">
-              <Lock className="h-3.5 w-3.5" aria-hidden /> Share link
-              <span className="pill ml-1 border-brass/40 bg-brass/[0.08] text-[10px] text-brass-dark">Pro</span>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {shareEnabled && shareUrl && (
-        <div className="mt-4 rounded-[4px] border border-forest/25 bg-forest/[0.04] p-3.5 sm:p-4">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-forest">
-            <Share2 className="h-3.5 w-3.5" aria-hidden /> Read-only link is live
-            <span className="font-normal text-ink-muted">— anyone with this link can read the sealed report, without signing in.</span>
-          </p>
-          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              ref={inputRef}
-              readOnly
-              value={absoluteUrl || shareUrl}
-              onFocus={(e) => e.currentTarget.select()}
-              aria-label="Public share link"
-              className="mono input min-w-0 flex-1 !py-2 !text-xs"
-            />
-            <div className="flex shrink-0 items-center gap-2">
-              <button type="button" onClick={copyLink} className="btn btn-forest btn-sm">
-                {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
-                {copied ? 'Copied' : 'Copy link'}
-              </button>
-              <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-sm">
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden /> View
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <p role="alert" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-oxblood">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span>
-            {error}
-            {needsUpgrade && (
-              <>
-                {' '}
-                <Link href="/app/billing" className="font-semibold underline underline-offset-2">
-                  Compare plans
-                </Link>
-              </>
-            )}
-          </span>
-        </p>
-      )}
-
-      {!exportsAllowed && (
-        <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-          You are on the {planName} plan. Evidence Envelope exports, CSV exports and read-only share links are included
-          on Pro and Ultra.{' '}
-          <Link href="/app/billing" className="link">
-            Compare plans
+    <div className="report-actions">
+      {exportsAllowed ? (
+        <>
+          <a href={`/api/runs/${runId}/export?format=envelope`} className="button button-quiet" download>
+            <FileJson size={14} aria-hidden /> Evidence Envelope
+          </a>
+          <a href={`/api/runs/${runId}/export?format=csv`} className="button button-quiet" download>
+            <FileSpreadsheet size={14} aria-hidden /> Claims CSV
+          </a>
+        </>
+      ) : (
+        <>
+          <Link
+            href="/app/billing"
+            className="button button-quiet"
+            title="Evidence Envelope exports are available on Pro and Ultra"
+          >
+            <Lock size={14} aria-hidden /> Envelope <span className="mark mark-warning">Pro</span>
           </Link>
-        </p>
+          <Link href="/app/billing" className="button button-quiet" title="CSV exports are available on Pro and Ultra">
+            <Lock size={14} aria-hidden /> Claims CSV <span className="mark mark-warning">Pro</span>
+          </Link>
+        </>
       )}
+
+      <button type="button" className="button button-quiet" onClick={() => window.print()}>
+        <Printer size={14} aria-hidden /> Print
+      </button>
+
+      <details className="report-share" open={panelOpen} onToggle={(e) => setPanelOpen(e.currentTarget.open)}>
+        <summary className="button button-quiet">
+          <Share2 size={14} aria-hidden /> Share
+        </summary>
+        <div className="report-share-panel" onClick={(e) => e.stopPropagation()}>
+          {error && (
+            <p className="auth-error" role="alert">
+              <TriangleAlert size={13} aria-hidden /> {error}
+              {needsUpgrade && (
+                <>
+                  {' '}
+                  <Link href="/app/billing">Compare plans</Link>
+                </>
+              )}
+            </p>
+          )}
+          {shareAllowed ? (
+            <>
+              <p className="share-live">
+                {shareEnabled && shareUrl
+                  ? 'The read-only link is live — anyone with it can read the sealed report without signing in.'
+                  : 'No share link exists yet. Creating one lets anyone with the link read the sealed report.'}
+              </p>
+              {shareEnabled && shareUrl && (
+                <div className="report-share-row">
+                  <input
+                    ref={inputRef}
+                    readOnly
+                    value={absoluteUrl || shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Public share link"
+                  />
+                  <button type="button" className="button" onClick={copyLink}>
+                    {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                  <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="button button-secondary">
+                    <ExternalLink size={14} aria-hidden /> View
+                  </a>
+                </div>
+              )}
+              <div className="report-share-buttons">
+                <button
+                  type="button"
+                  className={shareEnabled ? 'button button-secondary' : 'button'}
+                  onClick={() => toggleShare(!shareEnabled)}
+                  disabled={busy}
+                >
+                  {busy ? (
+                    <Spinner />
+                  ) : shareEnabled ? (
+                    <Link2 size={14} aria-hidden />
+                  ) : (
+                    <Share2 size={14} aria-hidden />
+                  )}
+                  {busy ? 'Working…' : shareEnabled ? 'Turn off link' : 'Create read-only link'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="auth-notice">
+              Read-only share links are included on Pro and Ultra.{' '}
+              <Link href="/app/billing">Compare plans</Link>
+            </p>
+          )}
+          {!exportsAllowed && (
+            <p className="report-share-note">
+              You are on the {planName} plan. Evidence Envelope exports, CSV exports and read-only share links are
+              included on Pro and Ultra.
+            </p>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

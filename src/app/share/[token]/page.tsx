@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { ArrowRight, Eye } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { SiteFooter } from '@/components/SiteFooter';
 import { ReportView } from '@/components/report/ReportView';
 import { getSharedRunByToken } from '@/lib/repo';
 
@@ -25,55 +26,36 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
   if (!shared) notFound();
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="no-print border-b border-rule bg-parchment-light/90">
-        <div className="container-page flex h-16 items-center justify-between gap-4">
-          <Logo />
-          <div className="flex items-center gap-3">
-            <span className="pill hidden border-forest/25 bg-forest/[0.06] text-forest sm:inline-flex">
-              <Eye className="h-3 w-3" aria-hidden /> Read-only shared report
-            </span>
-            <Link href="/signup" className="btn btn-primary btn-sm">
-              Put your idea on trial <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+    <>
+      <header className="public-header share-header no-print">
+        <div className="pc-shell">
+          <Link href="/" className="public-logo" aria-label="Auditova home">
+            <Logo />
+          </Link>
+          <span className="mark mark-support">
+            <Eye size={12} aria-hidden /> Read-only shared report
+          </span>
+          <div className="public-actions">
+            <Link href="/signup" className="button">
+              Put your idea on trial <ArrowRight size={15} aria-hidden />
             </Link>
           </div>
         </div>
       </header>
 
-      <main id="main" className="container-page flex-1 py-7 sm:py-10">
-        <ReportView
-          report={shared.report}
-          evidence={shared.evidence}
-          run={shared.run}
-          mode="public"
-          banner={
-            <div className="no-print flex flex-col gap-2 rounded-[4px] border border-rule bg-parchment-light px-4 py-3 text-xs leading-relaxed text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-              <span className="inline-flex items-start gap-2">
-                <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest" aria-hidden />
-                <span>
-                  <strong className="font-semibold text-ink">Shared read-only by the report owner.</strong> The owner can
-                  turn this link off at any time. Nothing on this page identifies you or the owner.
-                </span>
-              </span>
-              <Link href="/sample" className="shrink-0 font-semibold text-oxblood hover:underline">
-                Read another sample docket →
-              </Link>
-            </div>
-          }
-        />
+      <main className="pc-shell share-main">
+        <p className="auth-notice share-banner" role="status">
+          <Eye size={13} aria-hidden />{' '}
+          <span>
+            <strong>Shared read-only by the report owner.</strong> The owner can turn this link off at any time.
+            Nothing on this page identifies you or the owner.{' '}
+            <Link href="/sample">Read another sample docket →</Link>
+          </span>
+        </p>
+        <ReportView report={shared.report} evidence={shared.evidence} run={shared.run} mode="public" />
       </main>
 
-      <footer className="no-print mt-12 border-t border-rule bg-parchment-light">
-        <div className="container-page flex flex-col gap-3 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            Auditova · Every verdict cited. Every citation verified. · Decision support from public evidence — not
-            investment, legal or financial advice.
-          </p>
-          <Link href="/" className="font-semibold text-oxblood hover:underline">
-            What is Auditova?
-          </Link>
-        </div>
-      </footer>
-    </div>
+      <SiteFooter />
+    </>
   );
 }

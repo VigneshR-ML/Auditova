@@ -54,30 +54,16 @@ export function VerdictBadge({
   size?: 'sm' | 'md' | 'lg';
   variant?: 'soft' | 'solid' | 'stamp';
 }) {
-  const ui = VERDICT_UI[verdict];
-  if (variant === 'stamp') {
-    const sizeCls = size === 'lg' ? 'text-2xl px-5 py-2.5' : size === 'sm' ? 'text-xs px-2 py-1' : 'text-base px-3.5 py-1.5';
-    return (
-      <span className={`stamp ${ui.text} ${sizeCls}`} aria-label={`Verdict: ${ui.label}`}>
-        {verdict}
-      </span>
-    );
-  }
-  if (variant === 'solid') {
-    const sizeCls = size === 'lg' ? 'px-4 py-1.5 text-sm' : size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs';
-    return (
-      <span
-        className={`inline-flex items-center rounded-[3px] font-mono font-semibold uppercase tracking-[0.14em] ${ui.solid} ${sizeCls}`}
-      >
-        {verdict}
-      </span>
-    );
-  }
-  const sizeCls = size === 'lg' ? 'px-3.5 py-1 text-sm' : size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs';
+  const cls = [
+    'verdict-badge',
+    `verdict-${verdict.toLowerCase()}`,
+    size === 'sm' ? 'verdict-small' : size === 'lg' ? 'verdict-large' : '',
+    variant === 'solid' ? 'verdict-solid' : variant === 'stamp' ? 'verdict-stamp' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <span
-      className={`inline-flex items-center rounded-[3px] border font-mono font-semibold uppercase tracking-[0.14em] ${ui.text} ${ui.soft} ${ui.border} ${sizeCls}`}
-    >
+    <span className={cls} aria-label={`Verdict: ${verdict}`}>
       {verdict}
     </span>
   );

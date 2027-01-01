@@ -70,6 +70,10 @@ export function handleRouteError(err: unknown): NextResponse<ErrorBody> {
       res.headers.set('retry-after', String(retry));
       return res;
     }
+    if (e.name === 'GrillError') {
+      const status = Number(e.status) || 400;
+      return errorJson(status, String(e.code ?? 'GRILL_ERROR'), e.message || 'The grilling request could not be completed.');
+    }
     if (e.name === 'BillingNotConfiguredError') return errorJson(503, 'BILLING_NOT_CONFIGURED', e.message);
     if (e.name === 'PaddleApiError') return errorJson(502, 'BILLING_UPSTREAM', 'The billing provider rejected the request. Try again shortly.');
   }

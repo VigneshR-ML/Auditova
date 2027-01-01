@@ -16,12 +16,15 @@
     "seed": "tsx scripts/seed-demo.ts",
     "verify:envelope": "node scripts/verify-envelope.mjs",
     "check:env": "node scripts/check-env.mjs",
-    "test:live": "LIVE_SMOKE=1 vitest run tests/live-smoke.test.ts"
+    "test:live": "LIVE_SMOKE=1 vitest run tests/live-smoke.test.ts",
+    "predev": "node scripts/copy-stt-assets.mjs",
+    "prebuild": "node scripts/copy-stt-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "6.0.3",
     "@fontsource-variable/instrument-sans": "6.0.1",
     "@fontsource/ibm-plex-mono": "6.0.2",
+    "@huggingface/transformers": "^4.4.0",
     "lucide-react": "1.98.0",
     "next": "16.5.3",
     "pg": "8.23.1",

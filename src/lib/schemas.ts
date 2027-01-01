@@ -113,6 +113,38 @@ export const shareSchema = z.object({ enabled: z.boolean() });
 
 export const exportFormatSchema = z.enum(['envelope', 'json', 'csv']);
 
+// ── Waitlist ─────────────────────────────────────────────────────────────────
+
+export const waitlistSchema = z.object({
+  email: emailSchema,
+  useCase: z
+    .string()
+    .trim()
+    .max(1000, 'Keep the use case under 1,000 characters.')
+    .optional()
+    .default(''),
+  consent: z.boolean().refine((value) => value === true, 'Consent is required to join the waitlist.'),
+  source: z.string().trim().max(40).optional().default('landing'),
+});
+
+// ── Grilling ─────────────────────────────────────────────────────────────────
+
+export const grillIdeaSchema = z.object({
+  idea: z
+    .string()
+    .trim()
+    .min(20, 'Describe the idea in at least 20 characters so the tree has something to work with.')
+    .max(4000, 'Keep the pitch under 4,000 characters.'),
+});
+
+export const grillAnswersSchema = z.object({
+  answers: z.record(z.string().min(1).max(80), z.string().max(4000)).default({}),
+});
+
+export const grillCaseSchema = z.object({
+  start_hearing: z.boolean().optional().default(false),
+});
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CaseFieldsInput = z.infer<typeof caseFieldsSchema>;
