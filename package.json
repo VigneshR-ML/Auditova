@@ -1,0 +1,48 @@
+{
+  "name": "auditova",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Auditova — the evidence courtroom for startup ideas. Every verdict cited. Every citation verified.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run tests/integration",
+    "db:migrate": "node scripts/migrate.mjs",
+    "seed": "tsx scripts/seed-demo.ts",
+    "verify:envelope": "node scripts/verify-envelope.mjs",
+    "check:env": "node scripts/check-env.mjs",
+    "test:live": "LIVE_SMOKE=1 vitest run tests/live-smoke.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "6.0.3",
+    "@fontsource-variable/instrument-sans": "6.0.1",
+    "@fontsource/ibm-plex-mono": "6.0.2",
+    "lucide-react": "1.98.0",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.20.6",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
