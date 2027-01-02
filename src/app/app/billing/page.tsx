@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { Check, Info } from 'lucide-react';
 import { getCurrentSession } from '@/lib/auth/session';
 import { getQuotaSnapshot } from '@/lib/usage';
+import { creditsBillingConfigured } from '@/lib/billing/paddle';
 import { PLANS, PLAN_ORDER, formatPrice } from '@/lib/plans';
-import { CheckoutButton, DevPlanSwitcher, PortalButton } from '@/components/app/BillingActions';
+import { CheckoutButton, CreditPackButton, DevPlanSwitcher, PortalButton } from '@/components/app/BillingActions';
 import { fmtDate, Mark } from '@/components/report/Section';
 import type { PlanId } from '@/lib/types';
 
@@ -70,6 +71,13 @@ export default async function BillingPage() {
           <b>{quota.auditsRemaining}</b>
           <small>RESETS {fmtDate(quota.periodEnd).toUpperCase()}</small>
         </div>
+        {!isPaid && (
+          <div>
+            <span>PILOT CAPACITY</span>
+            <b>{quota.globalFreeRemaining}</b>
+            <small>OF {quota.globalFreeLimit} FREE HEARINGS LEFT</small>
+          </div>
+        )}
         <div>
           <span>ACTIVE CASES</span>
           <b>
@@ -302,6 +310,18 @@ export default async function BillingPage() {
           </div>
         </div>
       </section>
+      {isPaid && creditsBillingConfigured() && (
+        <section className="billing-plan-comparison" aria-label="Extra hearing credits">
+          <div className="billing-compare-title">
+            <span>EXTRA HEARINGS</span>
+            <p>Buy additional full hearings after your monthly allowance is used.</p>
+          </div>
+          <div className="billing-action">
+            <CreditPackButton credits={3} label="Buy 3 extra hearings" />
+            <CreditPackButton credits={10} label="Buy 10 extra hearings" />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

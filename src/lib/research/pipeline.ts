@@ -105,6 +105,7 @@ export interface DefaultRetrievalDepsOptions {
   saveDocs: (docs: ResearchDoc[]) => Promise<number>;
   usage: RunUsage;
   maxLlmCalls: number;
+  plan?: PlanId;
   /** undefined → detect from env; null → force the deterministic heuristic gate. */
   llm?: LlmConfig | null;
   overrides?: Partial<PipelineDeps>;
@@ -117,9 +118,10 @@ export interface DefaultRetrievalDepsOptions {
  */
 export function createDefaultRetrievalDeps(opts: DefaultRetrievalDepsOptions): PipelineDeps {
   let reservedLlmCalls = 0;
+  const isFree = opts.plan === 'free';
   const base: PipelineDeps = {
-    search: (facet, limit = 6) => searchScopedFacet(facet, limit),
-    scrape: (hit) => scrapeDiscoveryHit(hit),
+    search: (facet, limit = 6) => searchScopedFacet(facet, isFree ? Math.min(limit, 3) : limit, isFree ? 'lite' : 'auto'),
+    scrape: (hit) => scrapeDiscoveryHit({ ...hit, source: hit.source }),
     gate: async (input) => {
       const requested =
         input.llm === undefined
@@ -128,7 +130,12 @@ export function createDefaultRetrievalDeps(opts: DefaultRetrievalDepsOptions): P
             : opts.llm
           : input.llm;
       const committed = (opts.usage.llm_calls ?? 0) + reservedLlmCalls;
-      const allowed = requested && committed < opts.maxLlmCalls ? requested : null;
+      // Retrieval can grade many hits. Keep a small per-run ceiling so a free
+      // or low-quota provider cannot hold the hearing lease while repeatedly
+      // attempting one call per search result. Courtroom stages still use the
+      // remaining model budget after retrieval.
+      const retrievalLlmCap = Math.min(opts.maxLlmCalls, 8);
+      const allowed = requested && committed < retrievalLlmCap ? requested : null;
       if (allowed) reservedLlmCalls += 1;
       try {
         const result = await gradeDocument({ ...input, llm: allowed });

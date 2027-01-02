@@ -29,11 +29,11 @@ const ManualSteps = () => (
 export default async function NewCasePage({
   searchParams,
 }: {
-  searchParams: Promise<{ manual?: string; session?: string }>;
+  searchParams: Promise<{ manual?: string; session?: string; fresh?: string }>;
 }) {
   const session = await getCurrentSession();
   if (!session) redirect('/login');
-  const { manual, session: sessionParam } = await searchParams;
+  const { manual, session: sessionParam, fresh } = await searchParams;
   const [quota, rows] = await Promise.all([
     getQuotaSnapshot(session.user.id),
     listCasesForUser(session.user.id, false),
@@ -138,6 +138,7 @@ export default async function NewCasePage({
     <GrillWorkbench
       quota={grillQuota}
       initialSessionId={typeof sessionParam === 'string' && sessionParam.length > 0 ? sessionParam : undefined}
+      startFresh={fresh === '1'}
     />
   );
 }

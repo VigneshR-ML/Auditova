@@ -93,6 +93,34 @@ export function PortalButton({
   );
 }
 
+export function CreditPackButton({ credits, label }: { credits: 3 | 10; label: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ url: string }>('/api/billing/credits', { method: 'POST', body: { credits } });
+      window.location.assign(res.url);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="billing-action">
+      <button type="button" onClick={go} disabled={busy} className="button button-secondary">
+        {busy ? <Spinner /> : <CreditCard size={15} aria-hidden />}
+        {busy ? 'Opening secure checkout…' : label}
+      </button>
+      {error ? <ActionError message={error} /> : null}
+    </div>
+  );
+}
+
 export function DevPlanSwitcher({ current }: { current: PlanId }) {
   const router = useRouter();
   const [busyPlan, setBusyPlan] = useState<PlanId | null>(null);

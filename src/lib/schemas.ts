@@ -53,6 +53,7 @@ export const planIdSchema = z.enum(['free', 'pro', 'ultra']);
 export const paidPlanSchema = z.enum(['pro', 'ultra']);
 
 export const checkoutSchema = z.object({ plan: paidPlanSchema });
+export const creditCheckoutSchema = z.object({ credits: z.union([z.literal(3), z.literal(10)]) });
 export const devPlanSchema = z.object({ plan: planIdSchema });
 
 // ── Cases ────────────────────────────────────────────────────────────────────

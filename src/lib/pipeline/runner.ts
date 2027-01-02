@@ -310,12 +310,22 @@ export async function createAuditRun(userId: string, caseId: string): Promise<Ru
 
     const snapshot = await lockQuota(client, userId);
     if (!snapshot.canRunAudit) {
-      throw new RunError('QUOTA_EXCEEDED', 'You have used all audits included in your plan this period.', {
+      const globalCap = snapshot.plan === 'free' && snapshot.globalFreeRemaining === 0;
+      throw new RunError(
+        'QUOTA_EXCEEDED',
+        globalCap
+          ? 'The free pilot capacity is full for this month. Join the waitlist or upgrade for a full hearing.'
+          : 'You have used all audits included in your plan this period.',
+        {
         plan: snapshot.plan,
         used: snapshot.auditsUsed,
         limit: snapshot.auditsLimit,
         period_end: snapshot.periodEnd,
-      });
+          global_free_used: snapshot.globalFreeUsed,
+          global_free_limit: snapshot.globalFreeLimit,
+          credit_balance: snapshot.creditBalance,
+        },
+      );
     }
 
     const snapshotCase: CaseInput = {
@@ -364,7 +374,7 @@ export async function createAuditRun(userId: string, caseId: string): Promise<Ru
     );
     const run = mapRunRow(runRes.rows[0]);
 
-    await chargeAudit(client, userId, run.id, plan);
+    await chargeAudit(client, userId, run.id, plan, snapshot.auditsUsed >= snapshot.auditsLimit && snapshot.creditBalance > 0);
     await client.query(`update cases set latest_run_id = $2, status = 'running', updated_at = now() where id = $1`, [caseId, run.id]);
     await client.query(
       `insert into product_events (user_id, name, props) values ($1, 'audit_created', $2::jsonb)`,
@@ -406,6 +416,7 @@ async function runStep(key: string, env: StepEnv): Promise<{ done: boolean }> {
         saveDocs: (docs: ResearchDoc[]) => saveResearchDocs(run.id, run.user_id, docs, usage),
         usage,
         maxLlmCalls: run.budget.maxLlmCalls,
+        plan: run.plan,
         llm: llmCfg,
       });
       const ctx = { deps, usage, budget: run.budget };

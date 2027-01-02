@@ -267,7 +267,7 @@ export async function scrapeUrl(rawUrl: string, opts: { apiKey?: string } = {}):
  * scraped as a full page.
  */
 export async function scrapeDiscoveryHit(
-  hit: { url: string; title?: string; full_content?: string },
+  hit: { url: string; title?: string; full_content?: string; source?: string },
   opts: { apiKey?: string } = {},
 ): Promise<ScrapeResult> {
   const inline = String(hit.full_content || '').trim();
@@ -279,6 +279,42 @@ export async function scrapeDiscoveryHit(
       title: hit.title ?? '',
       content: cleanMarkdown(inline).slice(0, MAX_CONTENT_CHARS),
     };
+  }
+  // Exa search results are deliberately requested with highlights (the
+  // token-efficient search response). When the target site blocks our safe
+  // fetcher, use Exa's contents endpoint for the known URL instead of either
+  // discarding the result or treating a search highlight as a full document.
+  // This keeps the evidence gate's full-text requirement intact.
+  const exaKey = (opts.apiKey ?? process.env.EXA_API_KEY ?? '').trim();
+  if (hit.source === 'exa' && exaKey) {
+    try {
+      const response = await fetch('https://api.exa.ai/contents', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': exaKey },
+        body: JSON.stringify({ ids: [hit.url], text: { maxCharacters: MAX_CONTENT_CHARS } }),
+        signal: AbortSignal.timeout(Math.max(timeoutMs(), 15_000)),
+      });
+      if (response.ok) {
+        const json = (await response.json()) as {
+          results?: { url?: string; title?: string; text?: string }[];
+        };
+        const result = json.results?.[0];
+        const content = cleanMarkdown(result?.text ?? '');
+        if (content.length >= MIN_SCRAPED_CHARS) {
+          return {
+            ok: true,
+            via: 'api',
+            url: hit.url,
+            final_url: result?.url || hit.url,
+            title: cleanText(result?.title ?? hit.title ?? ''),
+            content: content.slice(0, MAX_CONTENT_CHARS),
+          };
+        }
+      }
+    } catch {
+      // Fall through to the SSRF-safe fetcher. A provider outage must not
+      // make the entire hearing fail.
+    }
   }
   return scrapeUrl(hit.url, opts);
 }

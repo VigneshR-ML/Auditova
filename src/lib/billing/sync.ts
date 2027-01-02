@@ -5,6 +5,7 @@ import { queryOne, withTransaction } from '@/lib/db';
 import { isPlanId } from '@/lib/plans';
 import type { PlanId } from '@/lib/types';
 import {
+  creditPackForPriceId,
   normalizeSubscription,
   planForPriceId,
   type PaddleSubscriptionData,
@@ -23,6 +24,37 @@ export interface WebhookOutcome {
   processed: boolean;
   type: string;
   detail?: string;
+}
+
+interface PaddleTransactionData {
+  id?: string;
+  status?: string;
+  customer_id?: string;
+  custom_data?: Record<string, unknown> | null;
+  items?: { price?: { id?: string }; quantity?: number }[];
+}
+
+async function applyCreditTransaction(data: PaddleTransactionData): Promise<string> {
+  if (!data?.id) return 'missing transaction id';
+  const userId = typeof data.custom_data?.user_id === 'string' ? data.custom_data.user_id : null;
+  const packFromCustom = Number(data.custom_data?.credit_pack);
+  const priceId = data.items?.[0]?.price?.id ?? null;
+  const credits = packFromCustom === 3 || packFromCustom === 10 ? packFromCustom : creditPackForPriceId(priceId);
+  if (!userId || !credits) return 'not a credit purchase';
+  const owner = await queryOne<{ id: string }>('select id from users where id = $1', [userId]);
+  if (!owner) return 'no local user matches this transaction';
+  await withTransaction(async (client) => {
+    const exists = await client.query(
+      `select 1 from usage_events where kind = 'credit_grant' and metadata->>'transaction_id' = $1 limit 1`,
+      [data.id],
+    );
+    if (exists.rows[0]) return;
+    await client.query(
+      `insert into usage_events (user_id, kind, quantity, metadata) values ($1, 'credit_grant', $2, $3::jsonb)`,
+      [userId, credits, JSON.stringify({ source: 'paddle', transaction_id: data.id, credits })],
+    );
+  });
+  return `granted ${credits} credits`;
 }
 
 export async function applySubscriptionEvent(
@@ -113,8 +145,9 @@ export async function recordAndProcessPaddleEvent(event: PaddleEventPayload): Pr
     const res = await applySubscriptionEvent(event.data as PaddleSubscriptionData);
     detail = res.applied ? `applied ${res.plan ?? ''}` : res.reason ?? 'not applied';
   } else if (type.startsWith('transaction.')) {
-    // Transactions are recorded for audit. Entitlement is driven by subscription events.
-    detail = 'recorded';
+    detail = type === 'transaction.completed' || type === 'transaction.paid'
+      ? await applyCreditTransaction(event.data as PaddleTransactionData)
+      : 'recorded';
   } else {
     detail = 'ignored';
   }

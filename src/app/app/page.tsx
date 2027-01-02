@@ -87,8 +87,9 @@ export default async function DocketPage() {
         <div className="docket-register">
           {!quota.canRunAudit && (
             <p className="auth-notice docket-limit-note" role="status">
-              You have used all {quota.auditsLimit} audits in this period. You can still file cases and edit them — new
-              hearings unlock when the period resets or you move up a plan.{' '}
+              {quota.plan === 'free' && quota.globalFreeRemaining === 0
+                ? 'The free pilot capacity is full for this month. You can still file cases and join the waitlist — or upgrade for a full hearing.'
+                : `You have used all ${quota.auditsLimit} audits in this period. You can still file cases and edit them — new hearings unlock when the period resets or you move up a plan.`}{' '}
               <Link href="/app/billing">See plans</Link>
             </p>
           )}

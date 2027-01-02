@@ -35,6 +35,8 @@ export interface PaddleConfig {
   apiBase: string;
   pricePro: string;
   priceUltra: string;
+  priceCredits3: string;
+  priceCredits10: string;
 }
 
 export function getPaddleConfig(): PaddleConfig | null {
@@ -48,6 +50,8 @@ export function getPaddleConfig(): PaddleConfig | null {
     apiBase: environment === 'production' ? 'https://api.paddle.com' : 'https://sandbox-api.paddle.com',
     pricePro: env('PADDLE_PRICE_PRO'),
     priceUltra: env('PADDLE_PRICE_ULTRA'),
+    priceCredits3: env('PADDLE_PRICE_CREDITS_3'),
+    priceCredits10: env('PADDLE_PRICE_CREDITS_10'),
   };
 }
 
@@ -72,6 +76,19 @@ export function billingConfigured(): boolean {
   const cfg = getPaddleConfig();
   if (!cfg) return false;
   return Boolean(cfg.pricePro && cfg.priceUltra);
+}
+
+export function creditsBillingConfigured(): boolean {
+  const cfg = getPaddleConfig();
+  return Boolean(cfg?.priceCredits3 && cfg?.priceCredits10);
+}
+
+export function creditPackForPriceId(priceId: string | null | undefined): 3 | 10 | null {
+  const cfg = getPaddleConfig();
+  if (!cfg || !priceId) return null;
+  if (cfg.priceCredits3 && priceId === cfg.priceCredits3) return 3;
+  if (cfg.priceCredits10 && priceId === cfg.priceCredits10) return 10;
+  return null;
 }
 
 export async function paddleRequest<T = unknown>(
@@ -125,6 +142,25 @@ export async function createCheckoutTransaction(input: {
     items: [{ price_id: priceId, quantity: 1 }],
     ...(input.customerId ? { customer_id: input.customerId } : {}),
     custom_data: { user_id: input.userId, plan: input.plan },
+  });
+  const url = data.checkout?.url;
+  if (!url) throw new PaddleApiError('Paddle did not return a checkout URL', 502);
+  return { url, transactionId: data.id };
+}
+
+export async function createCreditCheckoutTransaction(input: {
+  userId: string;
+  credits: 3 | 10;
+  customerId?: string | null;
+}): Promise<{ url: string; transactionId: string }> {
+  const cfg = getPaddleConfig();
+  if (!cfg) throw new BillingNotConfiguredError();
+  const priceId = input.credits === 3 ? cfg.priceCredits3 : cfg.priceCredits10;
+  if (!priceId) throw new BillingNotConfiguredError('Credit packs are not configured on this deployment yet.');
+  const data = await paddleRequest<TransactionResult>('POST', '/transactions', {
+    items: [{ price_id: priceId, quantity: 1 }],
+    ...(input.customerId ? { customer_id: input.customerId } : {}),
+    custom_data: { user_id: input.userId, credit_pack: String(input.credits) },
   });
   const url = data.checkout?.url;
   if (!url) throw new PaddleApiError('Paddle did not return a checkout URL', 502);

@@ -130,7 +130,12 @@ interface RawProviderHit {
   metadata?: Record<string, unknown>;
 }
 
-async function providerSearch(provider: WebProvider, facet: RetrievalFacet, limit: number): Promise<ScopedSearchResult> {
+async function providerSearch(
+  provider: WebProvider,
+  facet: RetrievalFacet,
+  limit: number,
+  searchType: 'lite' | 'auto' = 'auto',
+): Promise<ScopedSearchResult> {
   const key = providerKey(provider);
   const label = SOURCE_LABELS[provider] ?? provider;
   if (!key) {
@@ -148,8 +153,10 @@ async function providerSearch(provider: WebProvider, facet: RetrievalFacet, limi
         body: JSON.stringify({
           query: facet.query,
           numResults: count,
-          type: 'auto',
+          type: searchType,
+          objective: `Find public evidence for the ${facet.facet} facet of this validated idea. Rank primary sources, first-hand buyer reports, and named competitor or market evidence above generic summaries; exclude pages that only mention the topic without evidence. Extract concrete facts, prices, observed pain, and limitations. Facet rationale: ${facet.rationale}`,
           includeDomains: domains,
+          contents: { highlights: true },
         }),
         timeoutMs: t,
       })) as {
@@ -429,8 +436,12 @@ export async function keylessSearch(facet: RetrievalFacet, limit = 6): Promise<S
  * Search one facet with hard domain scoping. Uses the configured web-search
  * provider when available; otherwise falls back to keyless domain sources.
  */
-export async function searchScopedFacet(facet: RetrievalFacet, limit = 6): Promise<ScopedSearchResult> {
+export async function searchScopedFacet(
+  facet: RetrievalFacet,
+  limit = 6,
+  searchType: 'lite' | 'auto' = 'auto',
+): Promise<ScopedSearchResult> {
   const provider = detectWebProvider();
-  if (provider) return providerSearch(provider, facet, limit);
+  if (provider) return providerSearch(provider, facet, limit, searchType);
   return keylessSearch(facet, limit);
 }

@@ -38,7 +38,7 @@ const PRESETS: Record<LlmProviderId, ProviderPreset> = {
   anthropic: { envKey: 'ANTHROPIC_API_KEY', defaultModel: 'claude-sonnet-4-5', label: 'Anthropic' },
   google: { envKey: 'GOOGLE_GENERATIVE_AI_API_KEY', defaultModel: 'gemini-2.5-flash', label: 'Google' },
   openrouter: { envKey: 'OPENROUTER_API_KEY', defaultModel: 'openai/gpt-4o-mini', label: 'OpenRouter' },
-  groq: { envKey: 'GROQ_API_KEY', defaultModel: 'llama-3.3-70b-versatile', label: 'Groq' },
+  groq: { envKey: 'GROQ_API_KEY', defaultModel: 'openai/gpt-oss-20b', label: 'Groq' },
   ollama: { envKey: 'OLLAMA_BASE_URL', defaultModel: 'llama3.1', label: 'Ollama' },
 };
 
@@ -139,6 +139,29 @@ export function extractJson(text: string): unknown {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const llmQueue: (() => void)[] = [];
+let llmActive = 0;
+let providerCooldownUntil = 0;
+
+async function withLlmSlot<T>(task: () => Promise<T>): Promise<T> {
+  const max = Math.max(1, Math.min(4, Number(env('LLM_CONCURRENCY')) || 2));
+  if (llmActive >= max) await new Promise<void>((resolve) => llmQueue.push(resolve));
+  llmActive += 1;
+  try {
+    return await task();
+  } finally {
+    llmActive -= 1;
+    llmQueue.shift()?.();
+  }
+}
+
+function retryDelayMs(err: unknown, attempt: number): number {
+  const message = err instanceof Error ? err.message : String(err);
+  const match = message.match(/try again in\s+([\d.]+)s/i);
+  if (match) return Math.min(20_000, Math.max(500, Math.ceil(Number(match[1]) * 1000) + 250));
+  return Math.min(5_000, 500 * attempt);
 }
 
 interface RawResult {
@@ -411,6 +434,13 @@ export async function llmJson(req: LlmJsonRequest): Promise<LlmJsonResult | null
   const cfg = req.config === undefined ? detectLlm() : req.config;
   if (!cfg) return null;
 
+  // A provider-wide rate limit applies to the whole process. Failing fast during
+  // its cooldown prevents every evidence document from independently retrying
+  // the same 429 and blocking the resumable hearing lease.
+  if (providerCooldownUntil > Date.now()) {
+    throw new LlmError('LLM provider is cooling down after a rate-limit response', 429, false);
+  }
+
   const maxTokens = req.maxTokens ?? 2000;
   const temperature = req.temperature ?? 0.2;
   const timeoutMs = Math.min(req.timeoutMs ?? 45_000, 90_000);
@@ -419,14 +449,17 @@ export async function llmJson(req: LlmJsonRequest): Promise<LlmJsonResult | null
   const attempts = 2;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      const raw = await callOnce(cfg, req.system, req.user, maxTokens, temperature, timeoutMs);
+      const raw = await withLlmSlot(() => callOnce(cfg, req.system, req.user, maxTokens, temperature, timeoutMs));
       const data = extractJson(raw.text);
       return { data, usage: raw.usage, provider: cfg.provider, model: cfg.model };
     } catch (err) {
       lastError = err;
+      if (err instanceof LlmError && err.status === 429) {
+        providerCooldownUntil = Math.max(providerCooldownUntil, Date.now() + retryDelayMs(err, attempt));
+      }
       const retryable = err instanceof LlmError ? err.retryable : err instanceof Error && /timeout|abort|fetch failed/i.test(err.message);
       if (attempt < attempts && retryable) {
-        await sleep(500 * attempt);
+        await sleep(retryDelayMs(err, attempt));
         continue;
       }
       break;

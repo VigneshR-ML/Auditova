@@ -44,14 +44,14 @@ function cleanPhrase(raw: string): string {
 export function inferIcp(idea: string): string | null {
   const text = String(idea || '');
   const patterns: RegExp[] = [
-    /\b(?:for|targeting|aimed at|built for|designed for|serves?|helping)\s+([a-z0-9][a-z0-9\s&/'-]{2,60})/i,
+    /\b((?:(?:[a-z][a-z-]*\s+){0,3})(?:owners?|founders?|managers?|teams?|agencies|freelancers?|operators?|developers?|dentists?|recruiters?|realtors?|landlords?|consultants?|creators?|restaurants?|clinics|designers?))\b/i,
+    /\b(?:for|targeting|aimed at|built for|designed for|serves?|helping)\s+([a-z0-9][a-z0-9\s&/'-]{2,80}?)(?=\s+(?:who|that|which|to|by|with|using|before|reduce|reduces|reducing|automate|automates|automating|track|tracks|manage|manages|save|saves|avoid|avoids|find|finds|create|creates|run|runs|build|builds|sell|sells|close|closes|flag|flags)\b|[,.!?;]|$)/i,
     /\bhelps?\s+([a-z0-9][a-z0-9\s&/'-]{2,45}?)\s+(?:who|that|to|by|manage|track|chase|automate|handle|reduce|save|get|avoid|find|create|run|build|sell|close|follow)\b/i,
-    /\b([a-z][a-z\s-]{2,35}?)\s+(?:owners?|founders?|managers?|teams?|agencies|freelancers?|operators?|developers?|dentists?|recruiters?|realtors?|landlords?|consultants?|creators?)\b/i,
   ];
   for (const re of patterns) {
     const m = text.match(re);
     if (!m?.[1]) continue;
-    const phrase = cleanPhrase(m[1]);
+    const phrase = cleanPhrase(m[1]).replace(/^(?:helps?|helping|for|targeting)\s+/i, '').trim();
     // Trim trailing helper words that slipped in ("for small agencies who want" → "small agencies").
     const trimmed = phrase.replace(/\s+(?:who|that|which|to|looking|wanting|want|need|needing|trying)$/i, '').trim();
     if (trimmed.length >= 3 && trimmed.split(/\s+/).length <= 8) return trimmed;
@@ -71,8 +71,25 @@ export function inferWorkaround(idea: string): string | null {
 }
 
 export function inferPainSentence(idea: string): string {
-  const first = firstSentence(idea, 240);
-  if (first.length >= 12) return first;
+  const text = String(idea || '');
+  // A pitch often describes the desired outcome without naming the pain.
+  // Extract the object of a loss-reduction verb so the recommendation does
+  // not promote the entire pitch into an established customer problem.
+  const outcome = text.match(
+    /\b(?:reduce|reducing|avoid|avoiding|prevent|preventing|eliminate|eliminating|cut|cutting)\s+([^,.!?;]+?)(?:\s+(?:with|using|through|by)\b|[,.!?;]|$)/i,
+  );
+  if (outcome?.[1]) return `Potential pain signal: avoidable ${outcome[1].trim()}. Validate the cost and current workaround with buyers.`;
+
+  const workaround = inferWorkaround(text);
+  if (workaround) return `Potential pain signal: buyers rely on this workaround — ${short(workaround, 180)}. Validate the cost and frequency with buyers.`;
+
+  const explicitPain = sentences(text).find((sentence) =>
+    /\b(?:pain|problem|costly|expensive|frustrat|manual|slow|late|missed|lost|risk|error|breakage|churn|unsold|overstock|understock|shortage|delay|burnout|hard to|struggle|struggling)\w*\b/i.test(sentence),
+  );
+  if (explicitPain) return short(explicitPain, 240);
+
+  const first = firstSentence(text, 240);
+  if (first.length >= 12) return `Pain is not explicit in the pitch. Validate this hypothesis: ${first}`;
   return 'The pain described in the pitch is not yet specific — name the moment it bites and what it costs.';
 }
 

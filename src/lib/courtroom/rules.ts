@@ -898,7 +898,7 @@ export function rebuttalRoundRules(input: RebuttalInput): DebateRound {
     makePoint(
       `PO-DR${r}-1`,
       'defense',
-      `The prosecution underweights ${s1.name} (${s1.score}/100), which is grounded in cited evidence. ${s1.evidence.length > 0 ? clampQuote(s1.rationale.replace(/^[^:]+:\s*/, '')) : ''}`,
+      `The prosecution underweights ${s1.name} (${s1.score}/100)${s1.evidence.length > 0 ? ', which is grounded in cited evidence.' : ', although the filing has no verified citation for it.'} ${s1.evidence.length > 0 ? clampQuote(s1.rationale.replace(/^[^:]+:\s*/, '')) : ''}`,
       s1.evidence.slice(0, 2),
       'major',
     ),

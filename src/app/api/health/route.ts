@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { pingDb } from '@/lib/db';
 import { engineDescription } from '@/lib/ai/provider';
-import { billingConfigured } from '@/lib/billing/paddle';
+import { billingConfigured, creditsBillingConfigured } from '@/lib/billing/paddle';
 import { emailConfigured } from '@/lib/email';
 import { devBillingEnabled, isDemoMode } from '@/lib/env';
 import { webSearchProviderLabel, redditConfigured } from '@/lib/research/adapters';
@@ -23,6 +23,7 @@ export async function GET() {
         web_search: webSearchProviderLabel(),
         reddit: redditConfigured(),
         billing: billingConfigured(),
+        credit_packs: creditsBillingConfigured(),
         dev_billing: devBillingEnabled(),
         email: emailConfigured() ? 'resend' : 'outbox',
         demo_mode: isDemoMode(),

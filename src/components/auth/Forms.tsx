@@ -252,7 +252,7 @@ export function SignupForm() {
         {busy ? 'Opening your docket…' : 'Create account'} <ArrowRight size={15} aria-hidden />
       </button>
       <p className="auth-field-hint">
-        Free includes 3 hearings a month on up to 2 active cases. No card required.
+        Free includes 1 limited hearing a month on up to 2 active cases. No card required.
       </p>
     </form>
   );

@@ -34,6 +34,7 @@ export interface GrillQuota {
 interface GrillWorkbenchProps {
   quota: GrillQuota;
   initialSessionId?: string;
+  startFresh?: boolean;
 }
 
 interface FiledResponse {
@@ -304,7 +305,7 @@ function BriefSection({
 
 // ── The workbench ────────────────────────────────────────────────────────────
 
-export function GrillWorkbench({ quota, initialSessionId }: GrillWorkbenchProps) {
+export function GrillWorkbench({ quota, initialSessionId, startFresh = false }: GrillWorkbenchProps) {
   const router = useRouter();
   const [restoring, setRestoring] = useState(Boolean(initialSessionId));
   const [session, setSession] = useState<GrillSessionView | null>(null);
@@ -323,14 +324,28 @@ export function GrillWorkbench({ quota, initialSessionId }: GrillWorkbenchProps)
   useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
-    const target = initialSessionId || storedSessionId();
+    const target = startFresh ? null : initialSessionId || storedSessionId();
     if (!target) return;
     let alive = true;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      forgetSession();
+      if (alive) {
+        setSession(null);
+        setRestoring(false);
+        setError('The saved grill session could not be restored. Start a fresh grill below.');
+      }
+    }, 6_000);
     (async () => {
       if (!initialSessionId) setRestoring(true);
       try {
-        const res = await apiFetch<{ session: GrillSessionView }>(`/api/grill/${target}`);
-        if (!alive) return;
+        const res = await apiFetch<{ session: GrillSessionView }>(`/api/grill/${target}`, {
+          signal: controller.signal,
+        });
+        if (!alive || timedOut) return;
         if (res.session.status === 'abandoned') {
           forgetSession();
         } else {
@@ -341,13 +356,16 @@ export function GrillWorkbench({ quota, initialSessionId }: GrillWorkbenchProps)
       } catch {
         if (alive) forgetSession();
       } finally {
+        window.clearTimeout(timeout);
         if (alive) setRestoring(false);
       }
     })();
     return () => {
       alive = false;
+      window.clearTimeout(timeout);
+      controller.abort();
     };
-  }, [initialSessionId]);
+  }, [initialSessionId, startFresh]);
 
   const startGrill = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {

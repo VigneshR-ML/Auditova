@@ -146,7 +146,7 @@ export interface WebSearchResult {
   error?: string;
 }
 
-export async function searchWeb(query: string, count: number, kind?: string): Promise<WebSearchResult> {
+export async function searchWeb(query: string, count: number, kind?: string, objective?: string): Promise<WebSearchResult> {
   const provider = detectWebProvider();
   if (!provider) return { provider: null, docs: [] };
   const key = providerKey(provider);
@@ -161,7 +161,10 @@ export async function searchWeb(query: string, count: number, kind?: string): Pr
           query,
           numResults: Math.min(count, 10),
           type: 'auto',
-          contents: { text: { maxCharacters: 2500 } },
+          objective:
+            objective ??
+            `Find public evidence for the ${kind ?? 'research'} facet. Rank primary sources and first-hand reports above generic summaries; exclude pages that only mention the topic without evidence. Extract concrete facts, prices, observed pain, and limitations.`,
+          contents: { highlights: true },
         }),
         timeoutMs: t,
       })) as {
@@ -174,7 +177,7 @@ export async function searchWeb(query: string, count: number, kind?: string): Pr
           title: r.title ?? '',
           author: r.author ?? null,
           published_at: r.publishedDate ?? null,
-          content: r.text || r.summary || (r.highlights ?? []).join(' ') || '',
+          content: (r.highlights ?? []).join(' ') || r.text || r.summary || '',
           kind,
           query,
         }),

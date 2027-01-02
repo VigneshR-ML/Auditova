@@ -10,7 +10,7 @@ import type { PlanId } from '@/lib/types';
 export const metadata: Metadata = {
   title: 'Pricing',
   description:
-    'Auditova pricing: Free (3 hearings a month), Pro ($29/month) for deeper evidence, exports and share links, Ultra ($99/month) for maximum depth and a priority queue.',
+    'Auditova pricing: Free (1 limited hearing a month), Pro ($19/month) for full evidence, exports and share links, Ultra ($39/month) for deeper validation.',
 };
 
 const ROWS: { label: string; value: (p: PlanLimits) => string }[] = [
@@ -49,14 +49,14 @@ const FAQS = [
   },
   {
     q: 'Is there a free trial for Pro or Ultra?',
-    a: 'No trial is required because Free is genuinely usable: 3 full hearings a month with the complete 14-dimension scorecard, adversarial opening statements and the citation guard. Upgrade only when you want deeper evidence, more rounds, exports or share links.',
+    a: 'No trial is required because Free is genuinely usable: 1 limited hearing a month with the founder grill and evidence preview. Upgrade when you want deeper evidence, more rounds, exports or share links.',
   },
 ];
 
 const NOTES = [
   {
     span: '01 / A HEARING',
-    p: 'Live public evidence gathering, the full scorecard, the adversarial debate and a cited verdict — on every plan, including Free.',
+    p: 'Every plan starts with a founder grill and cited score. Paid plans unlock the full evidence dossier and deeper adversarial hearing.',
   },
   {
     span: '02 / AN AUDIT CREDIT',
@@ -77,9 +77,8 @@ export default function PricingPage() {
           <span className="figure-label">PRICING / 01</span>
           <h1>Limits should be as clear as the evidence.</h1>
           <p>
-            Every plan gets the full courtroom: live public evidence, all 14 weighted dimensions, opening statements,
-            the citation-faithfulness guard and a cited verdict. Paid plans add more hearings, deeper evidence
-            dossiers, more cross-examination and the tools to share and verify the record.
+            Free gives you one useful limited hearing with the founder grill, score and evidence preview. Paid plans
+            add full evidence dossiers, more cross-examination, exports, sharing and extra hearing capacity.
           </p>
         </section>
 

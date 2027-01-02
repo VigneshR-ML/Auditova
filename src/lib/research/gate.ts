@@ -195,6 +195,13 @@ export function heuristicGateAxes(input: Pick<GateInput, 'brief' | 'facet' | 'do
       if (hasTerm(titleIdx, t)) titleHits += 1;
     }
     icp = 0.65 * (bodyHits / icpTerms.length) + 0.35 * (titleHits / icpTerms.length);
+    // A source that never names any part of the stated buyer/company type is
+    // not evidence for this idea, even when it contains prices, complaints or
+    // broad category language. This prevents generic pages and unrelated
+    // community posts from crossing the weighted gate on evidence signals
+    // alone.
+    if (icpTerms.length >= 2 && bodyHits === 0) icp = 0.05;
+    else if (icpTerms.length >= 3 && bodyHits === 1 && titleHits === 0) icp = Math.min(icp, 0.2);
   }
 
   // ── Problem / claim relevance ─────────────────────────────────────────────
@@ -274,7 +281,11 @@ const GATE_SYSTEM =
   'Return only a JSON object with numeric fields icp_match, problem_relevance, evidence_strength (each 0 to 1) and a short reason.';
 
 function buildGatePrompt(input: GateInput): string {
-  const content = String(input.doc.content || '').replace(/\s+/g, ' ').trim().slice(0, 6000);
+  // Relevance grading runs in parallel across scraped hits. Keep this prompt
+  // small enough for Groq's shared TPM limit; the deterministic gate still
+  // receives the complete document below, while the model only needs the
+  // title and a representative passage to judge the three axes.
+  const content = String(input.doc.content || '').replace(/\s+/g, ' ').trim().slice(0, 2600);
   return [
     'VALIDATED IDEA BRIEF',
     briefBlock(input.brief),
@@ -322,7 +333,7 @@ export async function gradeDocument(input: GateInput): Promise<GateResult> {
       const res = await llmJson({
         system: GATE_SYSTEM,
         user: buildGatePrompt(input),
-        maxTokens: 300,
+        maxTokens: 180,
         temperature: 0,
         timeoutMs: 25_000,
         config: cfg,

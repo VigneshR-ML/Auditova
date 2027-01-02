@@ -45,6 +45,11 @@ const FACET_BOILERPLATE = new Set([
   'frustrated', 'recommendation', 'recommendations', 'switching', 'comparison', 'forecast', 'cagr',
   'billion', 'million', 'willing', 'pay', 'budget', 'expensive', 'failed', 'shut', 'wrong', 'churn',
   'statistics', 'tips', 'guide', 'best', 'top', 'software', 'platform', 'tool', 'tools', 'app', 'apps',
+  // Internal brief wording must not displace the actual customer/problem
+  // terms in a search query.
+  'potential', 'signal', 'validate', 'validated', 'validating', 'buyer', 'buyers', 'feels', 'feel',
+  'established', 'unknown', 'current', 'today', 'yet', 'not', 'described', 'problem', 'pain', 'research',
+  'must', 'controls', 'check',
 ]);
 
 function stemOf(token: string): string {
@@ -124,20 +129,20 @@ function categoryOf(brief: IdeaBrief): string {
     .filter(Boolean)
     .slice(0, 2);
   if (named.length > 0) return named.join(' ');
-  return cleanPhrase([salient(brief.solution, 3), salient(brief.icp, 2)]) || 'incumbent software';
+  return cleanPhrase([salient(brief.solution, 4), salient(brief.icp, 3)]) || 'incumbent software';
 }
 
 function industryOf(brief: IdeaBrief): string {
   const geo = brief.geography && !/not specified/i.test(brief.geography) ? salient(brief.geography, 1) : [];
   return (
-    cleanPhrase([salient(brief.solution, 2), salient(brief.icp, 2), salient(brief.problem, 1), geo]) ||
+    cleanPhrase([salient(brief.solution, 2), salient(brief.icp, 3), salient(brief.problem, 2), geo]) ||
     cleanPhrase([salient(brief.solution, 4)]) ||
     'target market'
   );
 }
 
 function modelOf(brief: IdeaBrief): string {
-  return cleanPhrase([salient(brief.solution, 2), salient(brief.icp, 1)]) || categoryOf(brief);
+  return cleanPhrase([salient(brief.solution, 3), salient(brief.icp, 2)]) || categoryOf(brief);
 }
 
 function claimOf(claim: string): string {

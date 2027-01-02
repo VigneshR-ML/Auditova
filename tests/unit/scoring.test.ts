@@ -254,7 +254,7 @@ describe('plan limits', () => {
   it('matches the published Free / Pro / Ultra limits', () => {
     expect(PLAN_ORDER).toEqual(['free', 'pro', 'ultra']);
     expect(PLANS.free).toMatchObject({
-      auditsPerMonth: 3,
+      auditsPerMonth: 1,
       maxActiveCases: 2,
       maxLinks: 3,
       queries: 8,
@@ -267,7 +267,7 @@ describe('plan limits', () => {
       priority: false,
     });
     expect(PLANS.pro).toMatchObject({
-      auditsPerMonth: 25,
+      auditsPerMonth: 5,
       maxActiveCases: 25,
       maxLinks: 10,
       queries: 20,
@@ -280,7 +280,7 @@ describe('plan limits', () => {
       priority: false,
     });
     expect(PLANS.ultra).toMatchObject({
-      auditsPerMonth: 100,
+      auditsPerMonth: 15,
       maxActiveCases: 200,
       maxLinks: 25,
       queries: 40,
@@ -306,7 +306,7 @@ describe('plan limits', () => {
 
   it('formats monthly prices', () => {
     expect(formatPrice(0)).toBe('$0');
-    expect(formatPrice(29)).toBe('$29');
-    expect(formatPrice(99)).toBe('$99');
+    expect(formatPrice(19)).toBe('$19');
+    expect(formatPrice(39)).toBe('$39');
   });
 });
