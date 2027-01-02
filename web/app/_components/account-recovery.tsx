@@ -107,8 +107,8 @@ export function AccountRecovery({ reset = false }: { reset?: boolean }) {
           {reset && !ready && !error && configured && <p role="status">Checking your recovery link…</p>}
           {complete ? <Link className="button" href="/w/_?tab=docket">Open your docket</Link> : <form onSubmit={submit} aria-busy={busy}>
             {reset ? <>
-              <label>New password<input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} disabled={busy || !ready} /></label>
-              <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={busy || !ready} /></label>
+              <label>New password<input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} disabled={busy} /></label>
+              <label>Confirm new password<input type="password" required minLength={8} autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={busy} /></label>
             </> : <label>Email<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>}
             <Button type="submit" disabled={!configured || !ready || busy || cooldown > 0}>{busy ? "Sending…" : cooldown ? `Try again in ${cooldown}s` : reset ? "Update password" : resend ? "Resend confirmation" : "Send recovery email"}</Button>
           </form>}
