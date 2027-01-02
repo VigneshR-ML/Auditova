@@ -49,6 +49,16 @@ import {
   type WorkspaceSelection,
 } from "./workspace-route";
 
+function initialRouteForHost(): WorkspaceRoute | null {
+  if (typeof window === "undefined") return null;
+
+  const locationRoute = workspaceRouteFromLocation(window.location);
+  if (window.location.hostname === "app.auditova.cloud" && (!locationRoute || locationRoute.view === "landing")) {
+    return { ...landingWorkspaceRoute(), view: "sign-in" };
+  }
+  return locationRoute;
+}
+
 export function Toast({
   message,
   onDismiss,
@@ -72,12 +82,8 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
   const [route, setRoute] = useState<WorkspaceRoute>(
     () =>
       initialWorkspace ??
-      (typeof window === "undefined"
-        ? null
-        : workspaceRouteFromLocation(window.location)) ??
-      (typeof window !== "undefined" && window.location.hostname === "app.auditova.cloud"
-        ? { ...landingWorkspaceRoute(), view: "sign-in" as const }
-        : landingWorkspaceRoute()),
+      initialRouteForHost() ??
+      landingWorkspaceRoute(),
   );
   const view = route.view;
   const { reportId: activeReportId, campaignId: activeCampaignId } = route;
