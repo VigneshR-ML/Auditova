@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { ArrowLeft } from "lucide-react";
 import { Button, Logo } from "./auditova-ui";
 
 export function AccountRecovery({ reset = false }: { reset?: boolean }) {
@@ -17,6 +18,7 @@ export function AccountRecovery({ reset = false }: { reset?: boolean }) {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
+  const [cloudsPaused, setCloudsPaused] = useState(false);
   const inFlight = useRef(false);
 
   useEffect(() => {
@@ -86,11 +88,16 @@ export function AccountRecovery({ reset = false }: { reset?: boolean }) {
   return <div className="auditova-root" data-theme="light">
     <main className="auth-page">
       <section className="auth-principle">
+        <span className={`auth-clouds${cloudsPaused ? " is-paused" : ""}`} aria-hidden="true"><i /><i /><i /></span>
         <Link href="/" className="auth-brand" aria-label="Auditova home"><Logo /></Link>
         <div className="auth-story"><span className="auth-kicker">YOUR PRIVATE RESEARCH</span><h2>Back to your<br /><em>next question.</em></h2><p>Recover access to your cases, evidence and report history.</p></div>
+        <small>KEEP THE CURIOSITY. CHECK THE EVIDENCE.</small>
+        <button type="button" className="auth-motion-toggle" aria-pressed={cloudsPaused} onClick={() => setCloudsPaused(!cloudsPaused)}>
+          {cloudsPaused ? "Resume clouds" : "Pause clouds"}
+        </button>
       </section>
       <section className="auth-form-panel">
-        <Link href="/w/_?tab=docket" className="back-link">Back to sign in</Link>
+        <Link href="https://app.auditova.cloud/" className="back-link"><ArrowLeft size={15} /> Back to sign in</Link>
         <div className="auth-form">
           <h1>{reset ? "Set a new password." : resend ? "Confirm your account." : "Recover your account."}</h1>
           <p>{reset ? "Use a password of at least 8 characters." : "Enter the email address you used for Auditova."}</p>

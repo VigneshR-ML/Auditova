@@ -1182,7 +1182,8 @@ a.lp-card-link:hover, button.lp-card-link:hover { border-color: var(--ink); box-
 .auth-form .auth-legal-consent { display:flex; align-items:start; gap:10px; font-size:12px; line-height:1.6; font-weight:400; margin:3px 0; }
 .auth-form .auth-legal-consent input { min-height:18px; width:18px; height:18px; flex:none; margin-top:2px; accent-color:var(--blue); }
 .auth-switch { padding-top:6px; }
-.auth-switch button { min-height:44px; font-weight:600; }
+.auth-switch button,.auth-switch a { min-height:44px; display:inline-flex; align-items:center; justify-content:center; padding:0 8px; border-radius:7px; color:var(--blue); font-weight:600; text-decoration:none; }
+.auth-switch button:hover,.auth-switch a:hover { background:var(--blue-soft); text-decoration:underline; text-underline-offset:3px; }
 .auth-error,.auth-notice { border-radius:9px; font-size:13px; line-height:1.55; }
 /* A navigation shelf leaves the whole page width available for evidence. */
 .app-shell { display:block; width:100%; background:var(--paper); padding:16px; min-height:100dvh; }
