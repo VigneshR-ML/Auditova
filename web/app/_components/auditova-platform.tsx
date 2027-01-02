@@ -75,7 +75,9 @@ function AuditovaApp({ initialWorkspace }: { initialWorkspace?: WorkspaceRoute }
       (typeof window === "undefined"
         ? null
         : workspaceRouteFromLocation(window.location)) ??
-      landingWorkspaceRoute(),
+      (typeof window !== "undefined" && window.location.hostname === "app.auditova.cloud"
+        ? { ...landingWorkspaceRoute(), view: "sign-in" as const }
+        : landingWorkspaceRoute()),
   );
   const view = route.view;
   const { reportId: activeReportId, campaignId: activeCampaignId } = route;
